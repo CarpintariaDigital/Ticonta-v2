@@ -2,7 +2,14 @@ import { db, SyncQueueItem } from './db';
 import { useSyncStore } from '../store/sync.store';
 import { apiClient } from './auth';
 
+export const HEALTH_CHECK_ENDPOINT = '/api/v1/health';
+export const SYNC_PUSH_ENDPOINT = '/api/v1/sync/push';
+
 export class SyncEngine {
+  isSyncEnabled(): boolean {
+    return process.env.NEXT_PUBLIC_SYNC_ENABLED === 'true';
+  }
+
   async queueOperation(
     entity: string,
     operation: 'CREATE' | 'UPDATE' | 'DELETE',
@@ -38,6 +45,10 @@ export class SyncEngine {
   }
 
   async sync(): Promise<{ success: boolean; processed: number }> {
+    if (!this.isSyncEnabled()) {
+      return { success: true, processed: 0 };
+    }
+
     const isOnline = useSyncStore.getState().isOnline;
     if (!isOnline) {
       return { success: false, processed: 0 };
@@ -52,7 +63,7 @@ export class SyncEngine {
         return { success: true, processed: 0 };
       }
 
-      const res = await apiClient.post('/api/v1/sync/push', { mutations: pending });
+      const res = await apiClient.post(SYNC_PUSH_ENDPOINT, { mutations: pending });
       const processedCount = res.data?.processed ?? pending.length;
       const results = res.data?.results;
 
@@ -92,8 +103,12 @@ export class SyncEngine {
   }
 
   async checkConnectivity(): Promise<boolean> {
+    if (!this.isSyncEnabled()) {
+      return false;
+    }
+
     try {
-      await apiClient.get('/api/v1/health');
+      await apiClient.get(HEALTH_CHECK_ENDPOINT);
       useSyncStore.getState().setIsOnline(true);
       return true;
     } catch {
@@ -103,11 +118,17 @@ export class SyncEngine {
   }
 
   onOnline(): void {
+    if (!this.isSyncEnabled()) {
+      return;
+    }
     useSyncStore.getState().setIsOnline(true);
     this.sync();
   }
 
   onOffline(): void {
+    if (!this.isSyncEnabled()) {
+      return;
+    }
     useSyncStore.getState().setIsOnline(false);
   }
 }

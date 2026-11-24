@@ -16,6 +16,8 @@ export function TelemetryBar() {
     setOnlineStatus,
   } = useSyncStore();
 
+  const isSyncEnabled = process.env.NEXT_PUBLIC_SYNC_ENABLED === 'true';
+
   return (
     <div className="brushed-steel-header px-3 sm:px-4 py-1 border-b border-slate-300 flex items-center justify-between text-[11px] sm:text-xs font-mono text-slate-600 select-none gap-2 overflow-x-auto no-scrollbar">
       {/* Left: Engine & Sync Status */}
@@ -55,15 +57,27 @@ export function TelemetryBar() {
       {/* Right: Network Toggle & Battery Hardware */}
       <div className="flex items-center gap-2 sm:gap-4 shrink-0">
         <button
-          onClick={() => setOnlineStatus(!isOnline)}
+          onClick={() => isSyncEnabled && setOnlineStatus(!isOnline)}
+          disabled={!isSyncEnabled}
           className={`flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-0.5 rounded border text-[10px] sm:text-[11px] font-semibold transition ${
-            isOnline
+            !isSyncEnabled
+              ? 'bg-slate-100 border-slate-300 text-slate-700 cursor-default'
+              : isOnline
               ? 'bg-emerald-50 border-emerald-300 text-emerald-800 hover:bg-emerald-100'
               : 'bg-amber-100 border-amber-400 text-amber-900 hover:bg-amber-200'
           }`}
-          title="Alternar simulação de estado Online/Offline"
+          title={
+            !isSyncEnabled
+              ? 'Modo local (sem sincronização remota)'
+              : 'Alternar simulação de estado Online/Offline'
+          }
         >
-          {isOnline ? (
+          {!isSyncEnabled ? (
+            <>
+              <WifiOff size={12} className="text-slate-500 shrink-0" />
+              <span>Modo local <span className="hidden sm:inline">(sem sincronização)</span></span>
+            </>
+          ) : isOnline ? (
             <>
               <Wifi size={12} className="text-emerald-600 shrink-0" />
               <span>ONLINE <span className="hidden sm:inline">(Gateway)</span></span>

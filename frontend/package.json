@@ -4,12 +4,13 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "prebuild": "node scripts/verify-production-env.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "build:static": "next build",
+    "build:static": "npm run prebuild && next build",
     "build:android": "npm run build:static && npx cap sync android"
   },
   "dependencies": {

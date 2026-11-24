@@ -6,6 +6,7 @@ import { apiClient } from "@/services/auth";
 
 describe("TiConta v2 — Network Cut & Resume Resilience (Cloudflare D1 Outbox)", () => {
   beforeEach(async () => {
+    process.env.NEXT_PUBLIC_SYNC_ENABLED = "true";
     await db.syncQueue.clear();
     useSyncStore.getState().setIsOnline(true);
     useSyncStore.getState().setPendingCount(0);

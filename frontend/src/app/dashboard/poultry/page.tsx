@@ -1,5 +1,7 @@
 'use client';
 
+import { ModuleGuard } from '@/components/auth/ModuleGuard';
+
 import React, { useState } from 'react';
 import {
   Egg,
@@ -266,7 +268,12 @@ export default function PoultryPage() {
   const roundToTwo = (num: number) => Math.round(num * 100) / 100;
 
   return (
-    <div className="p-3 sm:p-6 max-w-7xl mx-auto space-y-4 sm:space-y-6">
+    <ModuleGuard
+      moduleId="poultry"
+      moduleName="Avicultura & Agro-Pecuária"
+      moduleDescription="Gestão de lotes de aves, postura e qualidade de ovos, consumo de rações e taxa de mortalidade."
+    >
+      <div className="p-3 sm:p-6 max-w-7xl mx-auto space-y-4 sm:space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
@@ -715,5 +722,6 @@ export default function PoultryPage() {
         </Modal>
       )}
     </div>
+    </ModuleGuard>
   );
 }

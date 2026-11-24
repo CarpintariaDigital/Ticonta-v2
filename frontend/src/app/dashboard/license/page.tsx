@@ -136,9 +136,9 @@ export default function LicenseManagementPage() {
     window.open(url, '_blank');
   };
 
-  const handleLocalActivate = (e: React.FormEvent) => {
+  const handleLocalActivate = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = activateLocalLicense(keyInput);
+    const res = await activateLocalLicense(keyInput);
     if (res.success) {
       setLocalFeedback({ type: 'success', message: res.message });
       setKeyInput('');

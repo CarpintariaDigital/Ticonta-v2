@@ -1,5 +1,7 @@
 'use client';
 
+import { ModuleGuard } from '@/components/auth/ModuleGuard';
+
 import React, { useState, useEffect } from 'react';
 import {
   UtensilsCrossed,
@@ -255,7 +257,12 @@ export default function RestaurantPage() {
   };
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6">
+    <ModuleGuard
+      moduleId="restaurant"
+      moduleName="Restauração & Cozinha KDS"
+      moduleDescription="Controlo de mesas, comanda eletrónica, gestão de ecrã de preparação na cozinha (KDS) e divisão de contas."
+    >
+      <div className="p-6 max-w-7xl mx-auto space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
@@ -843,5 +850,6 @@ export default function RestaurantPage() {
         </Modal>
       )}
     </div>
+    </ModuleGuard>
   );
 }

@@ -144,62 +144,11 @@ export const useAdminLicenseStore = create<AdminLicenseState>((set, get) => ({
 
   generateLicense: async (data) => {
     set({ isLoading: true, error: null });
-    const planClean = data.plan.toLowerCase();
-    const cleanNuit = (data.nuit || '999999999').replace(/\D/g, '').padEnd(9, '0');
-    const machineId = data.machine_id || `MACH-${Math.floor(1000 + Math.random() * 9000)}`;
-
-    const issuedAt = new Date();
-    const expiresAt = new Date(issuedAt.getTime() + data.days * 24 * 60 * 60 * 1000);
-    const dateCode = expiresAt.toISOString().slice(0, 10).replace(/-/g, '');
-    const hash = Math.random().toString(36).substring(2, 10).toUpperCase() + Math.random().toString(36).substring(2, 6).toUpperCase();
-    const generatedKey = `TC-${cleanNuit}-${hash}-${dateCode}`;
-
-    const newLic: AdminLicenseItem = {
-      id: Date.now(),
-      license_key: generatedKey,
-      customer_name: data.customer_name,
-      client_name: data.customer_name,
-      nuit: cleanNuit,
-      customer_email: data.customer_email,
-      customer_phone: data.customer_phone,
-      machine_id: machineId,
-      plan: planClean,
-      status: 'active',
-      is_active: true,
-      issued_at: issuedAt.toISOString(),
-      expires_at: expiresAt.toISOString(),
-      days_remaining: data.days,
-      modules: planClean === 'enterprise' ? ['*'] : planClean === 'pro' ? ['pos', 'restaurant', 'accounting', 'manufacturing'] : ['pos', 'informal'],
-    };
-
-    try {
-      await api.post('/admin/licenses/issue', {
-        nuit: cleanNuit,
-        machine_id: machineId,
-        plan: planClean,
-        duration_days: data.days,
-        client_name: data.customer_name,
-        client_email: data.customer_email,
-      });
-    } catch {
-      // Guardado localmente se offline
-    }
-
-    set((state) => {
-      const updated = [newLic, ...state.licenses];
-      return {
-        licenses: updated,
-        stats: {
-          total_licenses: updated.length,
-          active_licenses: updated.filter((l) => l.is_active || l.status === 'active').length,
-          expiring_soon: updated.filter((l) => (l.days_remaining || 0) < 30).length,
-          mrr_mzn: state.stats.mrr_mzn + (planClean === 'enterprise' ? 7500 : planClean === 'pro' ? 3500 : 500),
-        },
-        isLoading: false,
-      };
-    });
-
-    return newLic;
+    // Emissão de licenças criptográficas é restrita ao script CLI oficial (tools/licencas/emitir-licenca.mjs)
+    // O frontend não possui nem deve possuir chave privada para gerar licenças arbitrárias.
+    throw new Error(
+      'A emissão direta no frontend foi desativada por segurança. Utilize a ferramenta CLI oficial de emissão com chave privada Ed25519: node tools/licencas/emitir-licenca.mjs'
+    );
   },
 
   revokeLicense: async (id, reason) => {

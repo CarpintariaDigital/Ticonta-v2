@@ -1,5 +1,7 @@
 'use client';
 
+import { ModuleGuard } from '@/components/auth/ModuleGuard';
+
 import React, { useEffect, useState } from 'react';
 import { useSavingsStore } from '@/store/savings.store';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
@@ -183,7 +185,12 @@ export default function SavingsPage() {
   };
 
   return (
-    <div className="p-3 sm:p-6 max-w-7xl mx-auto space-y-4 sm:space-y-6">
+    <ModuleGuard
+      moduleId="savings"
+      moduleName="Poupança Comunitária (PCR)"
+      moduleDescription="Grupos de poupança comunitária, registo de depósitos, empréstimos com juros e distribuição de lucros."
+    >
+      <div className="p-3 sm:p-6 max-w-7xl mx-auto space-y-4 sm:space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
@@ -857,5 +864,6 @@ export default function SavingsPage() {
         </Modal>
       )}
     </div>
+    </ModuleGuard>
   );
 }

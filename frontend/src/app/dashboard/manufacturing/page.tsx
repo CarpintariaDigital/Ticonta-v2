@@ -1,5 +1,7 @@
 'use client';
 
+import { ModuleGuard } from '@/components/auth/ModuleGuard';
+
 import React, { useEffect, useState } from 'react';
 import {
   Factory,
@@ -126,7 +128,12 @@ export default function ManufacturingPage() {
   };
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6">
+    <ModuleGuard
+      moduleId="manufacturing"
+      moduleName="Produção Industrial & Manufatura"
+      moduleDescription="Ordens de fabrico, orçamentação técnica, plano de corte e consumo de matérias-primas."
+    >
+      <div className="p-6 max-w-7xl mx-auto space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
@@ -601,5 +608,6 @@ export default function ManufacturingPage() {
         </Modal>
       )}
     </div>
+    </ModuleGuard>
   );
 }

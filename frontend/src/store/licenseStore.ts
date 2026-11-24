@@ -1,9 +1,10 @@
 import { create } from 'zustand';
+import { verifyLicenseToken, LicensePayload } from '@/services/licenseVerifier';
 
 export interface LicenseInfo {
   key: string;
-  plan: 'Comunitário' | 'Starter' | 'Profissional' | 'Industrial Enterprise' | 'Personalizado' | 'Básico' | 'Completo';
-  status: 'Ativa' | 'Expirada' | 'Pendente';
+  plan: string;
+  status: 'Ativa' | 'Expirada' | 'Pendente' | 'Sem licença';
   nuit: string;
   companyName: string;
   maxDevices: number;
@@ -12,50 +13,69 @@ export interface LicenseInfo {
   daysRemaining: number;
   offlineGraceDays: number;
   signature: string;
-  allowed_modules: string[]; // Lista de IDs autorizados (ex: ['pos', 'quotes', 'inventory'] ou ['*'])
+  allowed_modules: string[];
 }
+
+export const FREE_MODULES: string[] = []; // Por omissão vazio; o dono definirá módulos grátis adicionais
+
+export const CORE_MODULES: string[] = ['dashboard', 'pos', 'license', 'reports'];
+
+const RAW_TOKEN_STORAGE_KEY = 'ticonta_license_token_raw';
 
 interface LicenseState {
   license: LicenseInfo;
-  activateLicense: (key: string) => { success: boolean; message: string };
+  rawToken: string | null;
+  isLoading: boolean;
+  error: string | null;
+  activateLicense: (key: string) => Promise<{ success: boolean; message: string }>;
   isModuleAllowed: (moduleIdOrPath: string) => boolean;
   setAllowedModules: (modules: string[]) => void;
+  loadAndVerifySavedLicense: () => Promise<void>;
 }
 
+const INITIAL_UNLICENSED_STATE: LicenseInfo = {
+  key: '',
+  plan: 'Sem licença',
+  status: 'Sem licença',
+  nuit: '',
+  companyName: 'Modo Comunitário / Sem Licença',
+  maxDevices: 1,
+  activeDevices: 1,
+  expiresAt: '',
+  daysRemaining: 0,
+  offlineGraceDays: 0,
+  signature: '',
+  allowed_modules: [...FREE_MODULES],
+};
+
 export const useLicenseStore = create<LicenseState>((set, get) => ({
-  license: {
-    key: 'TC-PRO-2026-MZ-8942-SHA256',
-    plan: 'Profissional',
-    status: 'Ativa',
-    nuit: '100482914',
-    companyName: 'Carpintaria Digital & Serviços',
-    maxDevices: 5,
-    activeDevices: 2,
-    expiresAt: '2027-08-15',
-    daysRemaining: 342,
-    offlineGraceDays: 30,
-    signature: 'HMAC-SHA256:7f83b165...9044',
-    allowed_modules: ['*'], // Acesso total por defeito no ambiente do criador/admin
-  },
+  license: { ...INITIAL_UNLICENSED_STATE },
+  rawToken: null,
+  isLoading: false,
+  error: null,
 
   isModuleAllowed: (moduleIdOrPath: string) => {
     const { license } = get();
-    if (!license || license.status !== 'Ativa') return false;
 
     const path = moduleIdOrPath.toLowerCase().replace(/^\/dashboard\/?/, '').replace(/\/$/, '');
 
-    // Módulos nativos sempre cobertos pelo valor mínimo base:
-    if (!path || path === 'dashboard' || path === 'pos' || path === 'license' || path === 'reports') {
+    // Módulos do núcleo sempre autorizados:
+    if (!path || CORE_MODULES.includes(path)) {
       return true;
     }
 
-    // Se possui plano com acesso total
-    if (
-      license.allowed_modules.includes('*') ||
-      license.plan === 'Industrial Enterprise' ||
-      license.plan === 'Completo' ||
-      license.plan === 'Profissional'
-    ) {
+    // Módulos gratuitos globais configurados
+    if (FREE_MODULES.includes(path)) {
+      return true;
+    }
+
+    // Se não há licença ativa verificada
+    if (!license || license.status !== 'Ativa') {
+      return false;
+    }
+
+    // Se possui plano com acesso total wildcard
+    if (license.allowed_modules.includes('*')) {
       return true;
     }
 
@@ -74,8 +94,8 @@ export const useLicenseStore = create<LicenseState>((set, get) => ({
       'projects': 'projects',
       'accounting': 'accounting',
       'hr': 'hr',
-      'xitique': 'xitique_savings',
-      'savings': 'xitique_savings',
+      'xitique': 'xitique',
+      'savings': 'savings',
     };
 
     const targetModuleId = routeToModuleMap[path] || path;
@@ -92,21 +112,96 @@ export const useLicenseStore = create<LicenseState>((set, get) => ({
     }));
   },
 
-  activateLicense: (key: string) => {
-    const cleanKey = key.trim().toUpperCase();
-    if (cleanKey.startsWith('TC-') && cleanKey.length >= 15) {
-      set((state) => ({
-        license: {
-          ...state.license,
-          key: cleanKey,
-          status: 'Ativa',
-          daysRemaining: 365,
-          expiresAt: '2027-09-07',
-          allowed_modules: ['*'],
-        },
-      }));
-      return { success: true, message: 'Chave de ativação validada com sucesso via algoritmo criptográfico local!' };
+  activateLicense: async (token: string) => {
+    set({ isLoading: true, error: null });
+    const result = await verifyLicenseToken(token);
+
+    if (!result.valid || !result.payload) {
+      set({
+        isLoading: false,
+        error: result.error || 'Licença inválida.',
+      });
+      return {
+        success: false,
+        message: result.error || 'Chave de licença inválida ou com assinatura adulterada.',
+      };
     }
-    return { success: false, message: 'Chave de licença inválida. Verifique o formato TC-XXXX-XXXX-XXXX.' };
+
+    const payload: LicensePayload = result.payload;
+    const cleanToken = token.trim();
+
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(RAW_TOKEN_STORAGE_KEY, cleanToken);
+    }
+
+    const updatedInfo: LicenseInfo = {
+      key: cleanToken.slice(0, 15) + '...',
+      plan: payload.plan,
+      status: 'Ativa',
+      nuit: payload.nuit,
+      companyName: payload.company_id ? `Empresa ${payload.company_id}` : 'Empresa Licenciada',
+      maxDevices: payload.max_devices || 1,
+      activeDevices: 1,
+      expiresAt: payload.valid_until,
+      daysRemaining: result.daysRemaining ?? 0,
+      offlineGraceDays: 0,
+      signature: cleanToken.split('.')[2]?.slice(0, 16) || '',
+      allowed_modules: [...payload.modules, ...FREE_MODULES],
+    };
+
+    set({
+      license: updatedInfo,
+      rawToken: cleanToken,
+      isLoading: false,
+      error: null,
+    });
+
+    return {
+      success: true,
+      message: `Licença ativada com sucesso! Plano: ${payload.plan}. Válido até ${new Date(payload.valid_until).toLocaleDateString('pt-MZ')}.`,
+    };
+  },
+
+  loadAndVerifySavedLicense: async () => {
+    if (typeof window === 'undefined') return;
+    const savedToken = localStorage.getItem(RAW_TOKEN_STORAGE_KEY);
+    if (!savedToken) {
+      set({ license: { ...INITIAL_UNLICENSED_STATE }, rawToken: null });
+      return;
+    }
+
+    const result = await verifyLicenseToken(savedToken);
+    if (!result.valid || !result.payload) {
+      // Token adulterado ou expirado
+      set({
+        license: {
+          ...INITIAL_UNLICENSED_STATE,
+          status: result.error?.includes('expirada') ? 'Expirada' : 'Sem licença',
+        },
+        rawToken: null,
+        error: result.error || 'Licença inválida.',
+      });
+      return;
+    }
+
+    const payload = result.payload;
+    set({
+      license: {
+        key: savedToken.slice(0, 15) + '...',
+        plan: payload.plan,
+        status: 'Ativa',
+        nuit: payload.nuit,
+        companyName: payload.company_id ? `Empresa ${payload.company_id}` : 'Empresa Licenciada',
+        maxDevices: payload.max_devices || 1,
+        activeDevices: 1,
+        expiresAt: payload.valid_until,
+        daysRemaining: result.daysRemaining ?? 0,
+        offlineGraceDays: 0,
+        signature: savedToken.split('.')[2]?.slice(0, 16) || '',
+        allowed_modules: [...payload.modules, ...FREE_MODULES],
+      },
+      rawToken: savedToken,
+      error: null,
+    });
   },
 }));

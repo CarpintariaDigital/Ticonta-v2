@@ -1,5 +1,7 @@
 'use client';
 
+import { ModuleGuard } from '@/components/auth/ModuleGuard';
+
 import React, { useState } from 'react';
 import { 
   Wrench, 
@@ -79,7 +81,12 @@ export default function AutoServicesPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <ModuleGuard
+      moduleId="auto_services"
+      moduleName="Oficina & Serviços Auto"
+      moduleDescription="Ordens de reparação, técnicos mecânicos, diagnóstico automóvel e catálogo de peças."
+    >
+      <div className="space-y-6">
       {/* Header */}
       <div className="panel-bevel p-4 rounded-lg bg-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
@@ -274,5 +281,6 @@ export default function AutoServicesPage() {
         </form>
       </Modal>
     </div>
+    </ModuleGuard>
   );
 }

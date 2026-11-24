@@ -1,5 +1,7 @@
 'use client';
 
+import { ModuleGuard } from '@/components/auth/ModuleGuard';
+
 import React, { useState } from 'react';
 import { 
   Bike, 
@@ -105,7 +107,12 @@ export default function TakeawayPage() {
   };
 
   return (
-    <div className="space-y-6 font-mono text-xs">
+    <ModuleGuard
+      moduleId="takeaway"
+      moduleName="Takeaway & Entregas Rápidas"
+      moduleDescription="Pedidos para viagem, gestão de estafetas, taxas de entrega e acompanhamento de entregas."
+    >
+      <div className="space-y-6 font-mono text-xs">
       {/* Header */}
       <div className="panel-bevel p-4 rounded-lg bg-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
@@ -439,5 +446,6 @@ export default function TakeawayPage() {
         </form>
       </Modal>
     </div>
+    </ModuleGuard>
   );
 }

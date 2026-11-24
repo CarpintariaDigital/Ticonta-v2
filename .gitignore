@@ -57,3 +57,18 @@ frontend/android/app/build/
 frontend/android/build/
 *.apk
 *.aab
+
+# Segurança / Chaves Criptográficas Privadas (NUNCA versionar)
+*.pem
+*.key
+*.priv
+*private*.key
+*private*.json
+*chave_privada*
+tools/licencas/*.key
+tools/licencas/*.pem
+tools/licencas/*.json
+!tools/licencas/package.json
+!tools/licencas/*.mjs
+!tools/licencas/*.md
+.ticonta_keys/

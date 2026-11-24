@@ -1,5 +1,7 @@
 'use client';
 
+import { ModuleGuard } from '@/components/auth/ModuleGuard';
+
 import React, { useEffect, useState } from 'react';
 import {
   Users2,
@@ -198,7 +200,12 @@ export default function HRPage() {
   const totalMassaSalarial = employees.reduce((acc, e) => acc + Number(e.salary || 0), 0);
 
   return (
-    <div className="p-3 sm:p-6 max-w-7xl mx-auto space-y-4 sm:space-y-6">
+    <ModuleGuard
+      moduleId="hr"
+      moduleName="Recursos Humanos & Folha PGC"
+      moduleDescription="Fichas de funcionários, assiduidade, processamento de salários, retenções IRPS e contribuição INSS conforme a Lei do Trabalho de Moçambique."
+    >
+      <div className="p-3 sm:p-6 max-w-7xl mx-auto space-y-4 sm:space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
@@ -729,5 +736,6 @@ export default function HRPage() {
         </Modal>
       )}
     </div>
+    </ModuleGuard>
   );
 }

@@ -22,6 +22,7 @@ import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
+import { ModuleGuard } from '@/components/auth/ModuleGuard';
 
 export default function AccountingPage() {
   const {
@@ -139,7 +140,12 @@ export default function AccountingPage() {
   };
 
   return (
-    <div className="p-3 sm:p-6 max-w-7xl mx-auto space-y-4 sm:space-y-6">
+    <ModuleGuard
+      moduleId="accounting"
+      moduleName="Contabilidade PGC-NIRF"
+      moduleDescription="Plano de contas oficial moçambicano, balancetes de verificação, diário de lançamentos a crédito/débito e demonstrações financeiras."
+    >
+      <div className="p-3 sm:p-6 max-w-7xl mx-auto space-y-4 sm:space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
@@ -699,6 +705,7 @@ export default function AccountingPage() {
           </form>
         </Modal>
       )}
-    </div>
+      </div>
+    </ModuleGuard>
   );
 }

@@ -156,7 +156,12 @@ async function hmacSha256(keyStr, messageStr) {
  * @param {string} masterKey Chave secreta de assinatura HMAC
  * @returns {Promise<{ chave: string, plano: string, validade: string, dias: number, expiraEm: string }>}
  */
-export function gerarLicenca(userId, plano = "basic", diasValidade = 365, masterKey = "change-me-in-production-min-32-chars-master-key") {
+export function gerarLicenca(userId, plano = "basic", diasValidade = 365, masterKey) {
+  if (!masterKey || typeof masterKey !== "string" || masterKey.trim().length < 16) {
+    throw new Error(
+      "ERRO DE SEGURANÇA: Chave mestra de licença (LICENSE_MASTER_KEY) não configurada ou insegura no ambiente!"
+    );
+  }
   const planMap = {
     basic: "BAS",
     basico: "BAS",

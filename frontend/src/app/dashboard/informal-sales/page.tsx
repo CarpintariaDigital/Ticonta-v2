@@ -22,6 +22,7 @@ import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
+import { ModuleGuard } from '@/components/auth/ModuleGuard';
 
 export default function FiadoPage() {
   const {
@@ -208,7 +209,12 @@ export default function FiadoPage() {
   };
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6">
+    <ModuleGuard
+      moduleId="informal_sales"
+      moduleName="Vendas Informais & Fiado"
+      moduleDescription="Caderno de fiado, vendedores ambulantes, planos de amortização e cobranças via WhatsApp/SMS."
+    >
+      <div className="p-6 max-w-7xl mx-auto space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
@@ -863,6 +869,7 @@ export default function FiadoPage() {
           </form>
         </Modal>
       )}
-    </div>
+      </div>
+    </ModuleGuard>
   );
 }

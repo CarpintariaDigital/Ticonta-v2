@@ -28,18 +28,24 @@ import { useFiadoStore } from '@/store/fiadoStore';
 import { useRestaurantStore } from '@/store/restaurantStore';
 import { useAutoStore } from '@/store/autoStore';
 import { useTakeawayStore } from '@/store/takeawayStore';
+import { useLicenseStore } from '@/store/licenseStore';
 
 export default function DashboardOverview() {
+  const { isModuleAllowed } = useLicenseStore();
   const { products } = usePosStore();
   const { debtors } = useFiadoStore();
   const { tables, kdsOrders } = useRestaurantStore();
   const { orders: autoOrders } = useAutoStore();
   const { orders: takeawayOrders } = useTakeawayStore();
 
+  const isPosAllowed = isModuleAllowed('pos');
+  const isRestaurantAllowed = isModuleAllowed('restaurant');
+  const isTakeawayAllowed = isModuleAllowed('takeaway');
+
   const totalFiadoPendente = debtors.reduce((acc, d) => acc + d.balance, 0);
-  const totalMesasAtivas = tables.filter((t) => t.status === 'Ocupada').length;
+  const totalMesasAtivas = isRestaurantAllowed ? tables.filter((t) => t.status === 'Ocupada').length : 0;
   const totalOsAndamento = autoOrders.filter((o) => o.status === 'Em Execução' || o.status === 'Diagnóstico').length;
-  const totalEntregasTrânsito = takeawayOrders.filter((o) => o.status === 'Em Trânsito').length;
+  const totalEntregasTrânsito = isTakeawayAllowed ? takeawayOrders.filter((o) => o.status === 'Em Trânsito').length : 0;
 
   return (
     <div className="space-y-6">
@@ -208,7 +214,11 @@ export default function DashboardOverview() {
                   <div className="w-8 h-8 rounded bg-cyan-100 text-cyan-800 flex items-center justify-center font-bold">
                     <UtensilsCrossed size={16} />
                   </div>
-                  <Badge variant="cyan">{totalMesasAtivas} Mesas Ocupadas</Badge>
+                  {isRestaurantAllowed ? (
+                    <Badge variant="cyan">{totalMesasAtivas} Mesas Ocupadas</Badge>
+                  ) : (
+                    <Badge variant="neutral">Opcional</Badge>
+                  )}
                 </div>
                 <div>
                   <h4 className="text-sm font-bold text-slate-900 group-hover:text-cyan-700 transition">
@@ -260,7 +270,11 @@ export default function DashboardOverview() {
                   <div className="w-8 h-8 rounded bg-purple-100 text-purple-800 flex items-center justify-center font-bold">
                     <Bike size={16} />
                   </div>
-                  <Badge variant="purple">{totalEntregasTrânsito} em Trânsito</Badge>
+                  {isTakeawayAllowed ? (
+                    <Badge variant="purple">{totalEntregasTrânsito} em Trânsito</Badge>
+                  ) : (
+                    <Badge variant="neutral">Opcional</Badge>
+                  )}
                 </div>
                 <div>
                   <h4 className="text-sm font-bold text-slate-900 group-hover:text-purple-700 transition">

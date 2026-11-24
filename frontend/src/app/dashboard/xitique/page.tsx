@@ -1,5 +1,7 @@
 'use client';
 
+import { ModuleGuard } from '@/components/auth/ModuleGuard';
+
 import React, { useState, useEffect } from 'react';
 import {
   PiggyBank,
@@ -172,7 +174,12 @@ export default function XitiquePage() {
   };
 
   return (
-    <div className="space-y-6 font-mono text-xs">
+    <ModuleGuard
+      moduleId="xitique"
+      moduleName="Xitique Tradicional"
+      moduleDescription="Grupos rotativos de poupança mútua (Xitique), rondas de pagamento, sorteios e confirmação de entrega."
+    >
+      <div className="space-y-6 font-mono text-xs">
       {/* Header */}
       <div className="panel-bevel p-4 rounded-lg bg-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
@@ -708,5 +715,6 @@ export default function XitiquePage() {
         </div>
       </Modal>
     </div>
+    </ModuleGuard>
   );
 }

@@ -1,5 +1,7 @@
 'use client';
 
+import { ModuleGuard } from '@/components/auth/ModuleGuard';
+
 import React, { useEffect, useState } from 'react';
 import {
   HardHat,
@@ -157,7 +159,12 @@ export default function ProjectsPage() {
   };
 
   return (
-    <div className="p-3 sm:p-6 max-w-7xl mx-auto space-y-4 sm:space-y-6">
+    <ModuleGuard
+      moduleId="projects"
+      moduleName="Projetos, Obras & Despesas"
+      moduleDescription="Acompanhamento de projetos, tarefas operacionais, registo de despesas e rentabilidade por cliente."
+    >
+      <div className="p-3 sm:p-6 max-w-7xl mx-auto space-y-4 sm:space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
@@ -701,5 +708,6 @@ export default function ProjectsPage() {
         </Modal>
       )}
     </div>
+    </ModuleGuard>
   );
 }

@@ -143,6 +143,27 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
                   const isAllowed = isModuleAllowed(item.href);
                   const Icon = item.icon;
 
+                  if (!isAllowed) {
+                    return (
+                      <div
+                        key={item.href}
+                        title="Módulo não licenciado — Ative na aba Licença ou fale com a Carpintaria Digital"
+                        className="flex items-center justify-between px-3 py-1.5 rounded-md text-xs font-medium text-slate-500 bg-slate-900/40 cursor-not-allowed opacity-75 select-none"
+                      >
+                        <div className="flex items-center gap-2.5 truncate">
+                          <Icon size={15} className="text-slate-600 shrink-0" />
+                          <span className="truncate">{item.name}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <Lock size={12} className="text-amber-500/90 shrink-0" />
+                          <span className="text-[9px] font-mono px-1 py-0.2 rounded bg-slate-800 text-slate-400">
+                            Bloqueado
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  }
+
                   return (
                     <Link
                       key={item.href}
@@ -151,9 +172,7 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
                       className={`flex items-center justify-between px-3 py-1.5 rounded-md text-xs font-medium transition-all group ${
                         isActive
                           ? 'bg-emerald-600 text-white font-semibold shadow-xs'
-                          : isAllowed
-                          ? 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                          : 'text-slate-500 hover:bg-slate-800/60 hover:text-slate-400'
+                          : 'text-slate-300 hover:bg-slate-800 hover:text-white'
                       }`}
                     >
                       <div className="flex items-center gap-2.5 truncate">
@@ -162,28 +181,19 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
                           className={
                             isActive 
                               ? 'text-white' 
-                              : isAllowed 
-                              ? 'text-slate-400 group-hover:text-emerald-400' 
-                              : 'text-slate-600'
+                              : 'text-slate-400 group-hover:text-emerald-400' 
                           }
                         />
                         <span className="truncate">{item.name}</span>
                       </div>
 
                       <div className="flex items-center gap-1">
-                        {!isAllowed && (
-                          <span title="Módulo não contratado" className="inline-flex items-center">
-                            <Lock size={12} className="text-amber-500/80 shrink-0" />
-                          </span>
-                        )}
                         {item.badge && (
                           <span
                             className={`text-[9px] font-mono px-1.5 py-0.2 rounded truncate ${
                               isActive
                                 ? 'bg-emerald-700 text-emerald-100'
-                                : isAllowed
-                                ? 'bg-slate-800 text-slate-400 group-hover:bg-slate-700 group-hover:text-slate-200'
-                                : 'bg-slate-850 text-slate-600'
+                                : 'bg-slate-800 text-slate-400 group-hover:bg-slate-700 group-hover:text-slate-200'
                             }`}
                           >
                             {item.badge}

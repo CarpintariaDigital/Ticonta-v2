@@ -1,5 +1,7 @@
 'use client';
 
+import { ModuleGuard } from '@/components/auth/ModuleGuard';
+
 import React, { useState } from 'react';
 import { 
   Users, 
@@ -79,7 +81,12 @@ export default function CRMPage() {
   };
 
   return (
-    <div className="space-y-6 font-mono text-xs">
+    <ModuleGuard
+      moduleId="crm"
+      moduleName="CRM & Gestão de Leads"
+      moduleDescription="Funil de vendas, prospeção comercial, registo de interações e pipeline de clientes."
+    >
+      <div className="space-y-6 font-mono text-xs">
       {/* Header */}
       <div className="panel-bevel p-4 rounded-lg bg-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
@@ -211,5 +218,6 @@ export default function CRMPage() {
         </form>
       </Modal>
     </div>
+    </ModuleGuard>
   );
 }

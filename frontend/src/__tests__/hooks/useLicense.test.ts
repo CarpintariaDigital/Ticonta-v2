@@ -16,8 +16,9 @@ describe("Licensing Frontend System", () => {
     });
   });
 
-  it("validates standard TiConta license key format", () => {
-    expect(licensingService.validateLicenseFormat("TIC-A8B9C-COMPLETE-271231-9F8A1B2C")).toBe(true);
+  it("validates standard TiConta license key format (TIC1)", () => {
+    expect(licensingService.validateLicenseFormat("TIC1.payloadBase64.signatureBase64")).toBe(true);
+    expect(licensingService.validateLicenseFormat("TIC-A8B9C-COMPLETE-271231-9F8A1B2C")).toBe(false);
     expect(licensingService.validateLicenseFormat("INVALID-KEY")).toBe(false);
     expect(licensingService.validateLicenseFormat("TIC-SHORT-KEY")).toBe(false);
   });

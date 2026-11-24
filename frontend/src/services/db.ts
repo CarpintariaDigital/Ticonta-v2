@@ -46,12 +46,19 @@ export interface DBSessionItem {
   opened_at: string;
 }
 
+export interface SystemMetaItem {
+  key: string;
+  value: any;
+  updated_at: string;
+}
+
 export class TiContaDatabase extends Dexie {
   syncQueue!: Table<SyncQueueItem, number>;
   sales!: Table<DBSaleItem, number>;
   products!: Table<DBProductItem, number>;
   customers!: Table<DBCustomerItem, number>;
   sessions!: Table<DBSessionItem, number>;
+  systemMeta!: Table<SystemMetaItem, string>;
 
   constructor() {
     super("TiContaDB");
@@ -61,6 +68,7 @@ export class TiContaDatabase extends Dexie {
       products: "++id, sku, name, active",
       customers: "++id, name, phone",
       sessions: "++id, user_id, status, opened_at",
+      systemMeta: "key",
     });
   }
 

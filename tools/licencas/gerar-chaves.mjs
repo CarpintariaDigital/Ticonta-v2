@@ -5,7 +5,9 @@
  * 
  * Este script gera um par de chaves assimétricas Ed25519:
  * - Chave Privada (32 bytes): Guardada estritamente fora do repositório em ~/.config/ticonta/ed25519_private.key
- * - Chave Pública (32 bytes): Exibida no terminal para ser colocada em frontend/src/config/licensePublicKey.ts
+ * - Chave Pública (32 bytes): Exibida no terminal para ser colocada em NEXT_PUBLIC_LICENSE_PUBLIC_KEY
+ * 
+ * REGRA ESTRITA: NUNCA substitui uma chave existente. Se já existir, recusa e explica porquê.
  */
 
 import fs from 'fs';
@@ -33,21 +35,28 @@ async function main() {
   const privateKeyPath = path.join(configDir, 'ed25519_private.key');
 
   if (fs.existsSync(privateKeyPath)) {
-    console.log(`⚠️  Já existe uma chave privada em: ${privateKeyPath}`);
-    console.log('👉 Se gerar uma nova chave, todas as licenças emitidas anteriormente deixarão de validar.');
-    console.log('👉 Para forçar nova geração, apague manualmente o ficheiro acima.\n');
+    console.error('⛔ OPERAÇÃO RECUSADA: JÁ EXISTE UMA CHAVE PRIVADA CONFIGURADA!');
+    console.error(`Localização: ${privateKeyPath}\n`);
+    console.error('MOTIVO DA RECUSA:');
+    console.error('Substituir uma chave privada em uso invalidaria instantaneamente TODAS as licenças');
+    console.error('já emitidas para clientes no mercado, impossibilitando a validação nos seus dispositivos.\n');
 
-    const existingPrivHex = fs.readFileSync(privateKeyPath, 'utf-8').trim();
-    const cleanHex = existingPrivHex.replace(/^0x/, '');
-    const privBytes = new Uint8Array(cleanHex.match(/.{1,2}/g).map((byte) => parseInt(byte, 16)));
-    const pubBytes = await ed.getPublicKeyAsync(privBytes);
-    const pubHex = bytesToHex(pubBytes);
+    try {
+      const existingPrivHex = fs.readFileSync(privateKeyPath, 'utf-8').trim();
+      const cleanHex = existingPrivHex.replace(/^0x/, '');
+      const privBytes = new Uint8Array(cleanHex.match(/.{1,2}/g).map((byte) => parseInt(byte, 16)));
+      const pubBytes = await ed.getPublicKeyAsync(privBytes);
+      const pubHex = bytesToHex(pubBytes);
 
-    console.log('📋 CHAVE PÚBLICA ATUAL (pronta para colar em licensePublicKey.ts):');
-    console.log('----------------------------------------------------------------');
-    console.log(pubHex);
-    console.log('----------------------------------------------------------------\n');
-    return;
+      console.log('📋 A SUA CHAVE PÚBLICA ATUAL É:');
+      console.log('----------------------------------------------------------------');
+      console.log(pubHex);
+      console.log('----------------------------------------------------------------');
+      console.log('👉 Use este valor na variável NEXT_PUBLIC_LICENSE_PUBLIC_KEY.\n');
+    } catch (e) {
+      console.error('Erro ao ler a chave pública existente:', e.message);
+    }
+    process.exit(1);
   }
 
   const privBytes = ed.utils.randomPrivateKey();
@@ -58,20 +67,17 @@ async function main() {
 
   fs.writeFileSync(privateKeyPath, privHex, { mode: 0o600 });
 
-  console.log('✅ Chave Privada gerada com sucesso e protegida com permissões 600!');
-  console.log(`📁 Localização segura (FORA do repositório):`);
-  console.log(`   ${privateKeyPath}\n`);
+  console.log('✅ NOVO PAR DE CHAVES GERADO COM SUCESSO!\n');
+  console.log(`📁 Chave Privada salva fora do repo em: ${privateKeyPath} (chmod 0600)`);
+  console.log('⚠️  ATENÇÃO: Faça backup deste ficheiro num local seguro e NUNCA o envie a clientes.\n');
 
-  console.log('📋 CHAVE PÚBLICA GERADA (Copie e cole em frontend/src/config/licensePublicKey.ts):');
+  console.log('📋 CHAVE PÚBLICA (Coloque na variável de ambiente NEXT_PUBLIC_LICENSE_PUBLIC_KEY):');
   console.log('----------------------------------------------------------------');
   console.log(pubHex);
   console.log('----------------------------------------------------------------\n');
-  console.log('💡 DICA DE SEGURANÇA:');
-  console.log('1. Faça um backup físico da chave privada numa pendrive encriptada e guardada em cofre.');
-  console.log('2. NUNCA envie a chave privada por email, WhatsApp ou commits no Git.');
 }
 
 main().catch((err) => {
-  console.error('❌ Erro ao gerar chaves:', err);
+  console.error('Erro ao gerar chaves:', err);
   process.exit(1);
 });

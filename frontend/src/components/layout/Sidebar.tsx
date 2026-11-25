@@ -3,67 +3,9 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { 
-  LayoutDashboard, 
-  ShoppingCart, 
-  BookOpen, 
-  Users,
-  UtensilsCrossed, 
-  Wrench, 
-  Bike, 
-  Factory, 
-  Egg, 
-  FolderKanban, 
-  Users2, 
-  PiggyBank, 
-  BarChart3, 
-  Calculator, 
-  KeyRound, 
-  ShieldCheck, 
-  FileText, 
-  Package, 
-  Building2,
-  Lock,
-  ChevronRight,
-  X
-} from 'lucide-react';
+import { ShieldCheck, ChevronRight, X } from 'lucide-react';
 import { useLicenseStore } from '@/store/licenseStore';
-
-const navigationItems = [
-  {
-    category: 'OPERAÇÕES PRINCIPAIS (NATIVO & COMÉRCIO)',
-    items: [
-      { name: 'Dashboard Geral', href: '/dashboard', icon: LayoutDashboard, badge: 'Nativo' },
-      { name: 'Terminal POS (PDV)', href: '/dashboard/pos', icon: ShoppingCart, badge: 'Zero Papel' },
-      { name: 'Cotações & Proformas', href: '/dashboard/quotes', icon: FileText, badge: '16% IVA' },
-      { name: 'Stock & Inventário', href: '/dashboard/inventory', icon: Package, badge: 'Aprovisionamento' },
-      { name: 'Fornecedores & Compras', href: '/dashboard/suppliers', icon: Building2, badge: 'Contas a Pagar' },
-      { name: 'Caderno de Fiado', href: '/dashboard/informal-sales', icon: BookOpen, badge: 'Score AI' },
-      { name: 'CRM & Clientes', href: '/dashboard/crm', icon: Users, badge: 'WhatsApp' },
-    ],
-  },
-  {
-    category: 'SETORES ESPECÍFICOS',
-    items: [
-      { name: 'Restaurante & KDS', href: '/dashboard/restaurant', icon: UtensilsCrossed, badge: 'Mesas' },
-      { name: 'Oficina Mecânica', href: '/dashboard/auto-services', icon: Wrench, badge: 'OS' },
-      { name: 'Takeaway & Despacho', href: '/dashboard/takeaway', icon: Bike, badge: 'Delivery/Balcão' },
-      { name: 'Produção & Fabricação', href: '/dashboard/manufacturing', icon: Factory, badge: 'Custos' },
-      { name: 'Avicultura & Agro', href: '/dashboard/poultry', icon: Egg, badge: 'Lotes' },
-      { name: 'Projetos & Obras', href: '/dashboard/projects', icon: FolderKanban, badge: 'Orçamentos' },
-    ],
-  },
-  {
-    category: 'GESTÃO, RH & FISCALIDADE',
-    items: [
-      { name: 'Contabilidade PGC-NIRF', href: '/dashboard/accounting', icon: Calculator, badge: '16% IVA' },
-      { name: 'RH & Folha de Salários', href: '/dashboard/hr', icon: Users2, badge: 'INSS' },
-      { name: 'Xitique Digital', href: '/dashboard/xitique', icon: PiggyBank, badge: 'Poupança' },
-      { name: 'Relatórios Gerenciais', href: '/dashboard/reports', icon: BarChart3, badge: 'Excel/PDF' },
-      { name: 'Licença Criptográfica', href: '/dashboard/license', icon: KeyRound, badge: 'Ativa' },
-    ],
-  },
-];
+import { MODULE_REGISTRY, ModuleDefinition } from '@/config/modules';
 
 interface SidebarProps {
   isOpen?: boolean;
@@ -80,6 +22,25 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
     }
   };
 
+  // Filtrar módulos: apenas módulos permitidos (core ou com licença válida)
+  const allowedModules = MODULE_REGISTRY.filter((mod) => isModuleAllowed(mod.id));
+
+  // Agrupar por categorias
+  const categoriesMap: { [cat: string]: { label: string; items: ModuleDefinition[] } } = {
+    core: { label: 'NÚCLEO DO SISTEMA', items: [] },
+    operations: { label: 'OPERAÇÕES & COMÉRCIO', items: [] },
+    sectors: { label: 'SETORES ESPECÍFICOS', items: [] },
+    management: { label: 'GESTÃO & FISCALIDADE', items: [] },
+  };
+
+  for (const mod of allowedModules) {
+    if (categoriesMap[mod.category]) {
+      categoriesMap[mod.category].items.push(mod);
+    }
+  }
+
+  const categoryGroups = Object.entries(categoriesMap).filter(([, group]) => group.items.length > 0);
+
   return (
     <>
       {/* Mobile Backdrop Overlay */}
@@ -91,7 +52,7 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
         />
       )}
 
-      {/* Sidebar Container: Fixed Drawer on Mobile, Static column on Desktop */}
+      {/* Sidebar Container */}
       <aside
         className={`
           fixed inset-y-0 left-0 z-50 w-72 md:w-64 bg-slate-900 text-slate-300 flex flex-col border-r border-slate-800 select-none transition-transform duration-300 ease-in-out shrink-0
@@ -99,75 +60,45 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
           ${isOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full md:translate-x-0'}
         `}
       >
-        {/* Brand Header com Logotipo Oficial e Botão Fechar no Mobile */}
-        <div className="h-16 px-4 flex items-center justify-between border-b border-slate-800 bg-slate-950">
-          <Link href="/" onClick={handleLinkClick} className="flex items-center gap-2.5">
-            <img
-              src="/logo-ticonta.png"
-              alt="TiConta v2"
-              className="h-8 w-8 object-contain rounded bg-white p-0.5"
-              onError={(e) => {
-                (e.currentTarget as HTMLImageElement).src = '/icon.png';
-              }}
-            />
-            <div>
-              <div className="font-bold text-sm tracking-wide text-white flex items-center gap-1 font-mono">
-                <span>TiConta</span>
-                <span className="text-emerald-400 text-xs">v2</span>
-              </div>
-              <p className="text-[10px] text-slate-400 font-mono">CARPINTARIA DIGITAL</p>
+        {/* Brand / Logo Area */}
+        <div className="p-4 border-b border-slate-800 flex items-center justify-between">
+          <Link href="/dashboard" onClick={handleLinkClick} className="flex items-center gap-2 group">
+            <div className="w-8 h-8 rounded-lg bg-emerald-500 text-white flex items-center justify-center font-mono font-bold text-sm shadow-md group-hover:bg-emerald-400 transition">
+              TC
+            </div>
+            <div className="flex flex-col">
+              <span className="font-mono font-bold text-sm text-white tracking-wider">TICONTA v2</span>
+              <span className="text-[10px] text-emerald-400 font-mono tracking-tight">Offline-First ERP</span>
             </div>
           </Link>
 
-          {/* Botão fechar visível apenas em Mobile */}
+          {/* Close button for Mobile */}
           <button
-            type="button"
             onClick={onClose}
-            className="md:hidden p-1.5 text-slate-400 hover:text-white rounded-md hover:bg-slate-800 transition"
-            aria-label="Fechar Menu"
+            className="md:hidden text-slate-400 hover:text-white p-1 rounded-md hover:bg-slate-800"
+            aria-label="Fechar menu"
           >
             <X size={20} />
           </button>
         </div>
 
-        {/* Nav Menu Items */}
-        <div className="flex-1 overflow-y-auto py-3 px-3 space-y-5">
-          {navigationItems.map((section, idx) => (
-            <div key={idx} className="space-y-1">
-              <h3 className="px-3 text-[10px] font-mono font-semibold tracking-wider text-slate-500 uppercase">
-                {section.category}
+        {/* Navigation Categories and Items */}
+        <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
+          {categoryGroups.map(([catKey, group]) => (
+            <div key={catKey} className="space-y-1">
+              <h3 className="px-3 text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">
+                {group.label}
               </h3>
-              <nav className="space-y-0.5 pt-1">
-                {section.items.map((item) => {
-                  const isActive = pathname === item.href;
-                  const isAllowed = isModuleAllowed(item.href);
-                  const Icon = item.icon;
 
-                  if (!isAllowed) {
-                    return (
-                      <div
-                        key={item.href}
-                        title="Módulo não licenciado — Ative na aba Licença ou fale com a Carpintaria Digital"
-                        className="flex items-center justify-between px-3 py-1.5 rounded-md text-xs font-medium text-slate-500 bg-slate-900/40 cursor-not-allowed opacity-75 select-none"
-                      >
-                        <div className="flex items-center gap-2.5 truncate">
-                          <Icon size={15} className="text-slate-600 shrink-0" />
-                          <span className="truncate">{item.name}</span>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <Lock size={12} className="text-amber-500/90 shrink-0" />
-                          <span className="text-[9px] font-mono px-1 py-0.2 rounded bg-slate-800 text-slate-400">
-                            Bloqueado
-                          </span>
-                        </div>
-                      </div>
-                    );
-                  }
+              <nav className="space-y-1 pt-1" aria-label={group.label}>
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = pathname === item.route;
 
                   return (
                     <Link
-                      key={item.href}
-                      href={item.href}
+                      key={item.route}
+                      href={item.route}
                       onClick={handleLinkClick}
                       className={`flex items-center justify-between px-3 py-1.5 rounded-md text-xs font-medium transition-all group ${
                         isActive
@@ -216,15 +147,17 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
             className="p-2 bg-slate-900 border border-slate-800 rounded-md block hover:border-emerald-500 transition group"
           >
             <div className="flex items-center justify-between text-[11px] mb-1">
-              <span className="text-slate-400 font-semibold uppercase">Licença {license.plan}</span>
+              <span className="text-slate-400 font-semibold uppercase">
+                {license.activeModulesCount > 0 ? `${license.activeModulesCount} Módulos` : 'Comunitário'}
+              </span>
               <span className="text-emerald-400 font-bold flex items-center gap-1">
                 <ShieldCheck size={12} />
                 <span>{license.status}</span>
               </span>
             </div>
             <div className="text-[10px] text-slate-500 flex justify-between">
-              <span>Validade:</span>
-              <span className="text-slate-300">{license.daysRemaining} dias</span>
+              <span>Módulos ativos:</span>
+              <span className="text-slate-300">{license.activeModulesCount} contratado(s)</span>
             </div>
           </Link>
         </div>

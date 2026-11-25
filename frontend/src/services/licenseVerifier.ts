@@ -1,28 +1,73 @@
+/**
+ * VALIDADOR CRIPTOGRÁFICO DE LICENÇAS TIC2 — TICONTA ERP v2
+ * Carpintaria Digital (Moçambique)
+ * 
+ * Especificação TIC2:
+ * Token: TIC2.<payload_base64url>.<signature_base64url>
+ * Payload: {
+ *   v: 2,
+ *   licence_id: string,
+ *   customer: { name: string, nuit?: string },
+ *   installation_id?: string,
+ *   issued_at: string,
+ *   modules: Array<{ id: string, until: string }>
+ * }
+ * 
+ * Regras:
+ * - Tolerância de 7 dias (GRACE_DAYS = 7) após 'until'.
+ * - NUIT é opcional.
+ * - installation_id é opcional; se presente, tem de coincidir com o id do dispositivo.
+ * - Anti-rollback: se a data do dispositivo recuar > 24h em relação à última vista,
+ *   rejeita com mensagem informativa em português e regista o evento.
+ * - Os dados no IndexedDB NUNCA são apagados quando o módulo expira.
+ */
+
 import * as ed from '@noble/ed25519';
 import { getLicensePublicKeyHex } from '@/config/licensePublicKey';
 import { db } from './db';
+import { getOrCreateInstallationId } from './installationId';
 
-export interface LicensePayload {
-  nuit: string;
-  company_id: string;
-  plan: 'Comunitário' | 'Starter' | 'Profissional' | 'Industrial Enterprise' | 'Personalizado' | 'Básico' | 'Completo' | string;
-  modules: string[];
-  valid_until: string; // ISO string (ex: '2027-12-31T23:59:59.000Z' ou '2027-12-31')
-  issued_at: string;
-  max_devices: number;
+export const GRACE_DAYS = 7;
+export const MS_PER_DAY = 24 * 60 * 60 * 1000;
+export const GRACE_PERIOD_MS = GRACE_DAYS * MS_PER_DAY;
+
+export interface ModuleLicenseItem {
+  id: string;
+  until: string; // ISO String (ex: '2027-12-31' ou '2027-12-31T23:59:59.000Z')
 }
 
-export interface VerifiedLicenseResult {
+export interface LicenseCustomer {
+  name: string;
+  nuit?: string;
+}
+
+export interface LicensePayloadV2 {
+  v: 2;
+  licence_id: string;
+  customer: LicenseCustomer;
+  installation_id?: string;
+  issued_at: string;
+  modules: ModuleLicenseItem[];
+}
+
+export interface VerifiedModuleStatus {
+  id: string;
+  until: string;
+  isValid: boolean;
+  isGracePeriod: boolean;
+  daysRemaining: number;
+  expiresAtFormatted: string;
+}
+
+export interface VerifiedLicenseResultV2 {
   valid: boolean;
   error?: string;
-  payload?: LicensePayload;
+  clockRollbackHours?: number;
+  payload?: LicensePayloadV2;
   rawToken?: string;
-  daysRemaining?: number;
+  modulesStatus?: Record<string, VerifiedModuleStatus>;
 }
 
-/**
- * Utilitários de codificação Base64URL seguros para navegador / WebView
- */
 export function base64UrlDecode(str: string): Uint8Array {
   let base64 = str.replace(/-/g, '+').replace(/_/g, '/');
   while (base64.length % 4) {
@@ -64,16 +109,17 @@ export function bytesToHex(bytes: Uint8Array): string {
 }
 
 const LAST_SEEN_TIMESTAMP_KEY = 'license_last_seen_timestamp';
-const DEFAULT_CLOCK_TOLERANCE_MS = 24 * 60 * 60 * 1000; // 24h tolerância por omissão
+const DEFAULT_CLOCK_TOLERANCE_MS = 24 * 60 * 60 * 1000; // 24h tolerância
 
 /**
- * Verifica a assinatura Ed25519 e a validade de uma licença TIC1
+ * Validador principal da licença TIC2
  */
-export async function verifyLicenseToken(
+export async function verifyLicenseTokenV2(
   token: string,
   publicKeyHex?: string,
+  currentDeviceInstallationId?: string,
   clockToleranceMs: number = DEFAULT_CLOCK_TOLERANCE_MS
-): Promise<VerifiedLicenseResult> {
+): Promise<VerifiedLicenseResultV2> {
   const effectivePublicKeyHex = publicKeyHex || getLicensePublicKeyHex();
   if (!token || typeof token !== 'string') {
     return { valid: false, error: 'Token de licença vazio ou inválido.' };
@@ -81,15 +127,27 @@ export async function verifyLicenseToken(
 
   const cleanToken = token.trim();
   const parts = cleanToken.split('.');
-  if (parts.length !== 3 || parts[0] !== 'TIC1') {
-    return { valid: false, error: 'Formato de licença inválido (esperado: TIC1.<payload>.<assinatura>).' };
+
+  // Rejeição explícita de TIC1 ou outros formatos
+  if (parts.length === 3 && parts[0] === 'TIC1') {
+    return {
+      valid: false,
+      error: 'Esta versão de licença (TIC1) foi descontinuada. Solicite uma nova licença no formato TIC2.',
+    };
+  }
+
+  if (parts.length !== 3 || parts[0] !== 'TIC2') {
+    return {
+      valid: false,
+      error: 'Formato de licença inválido (esperado: TIC2.<payload>.<assinatura>).',
+    };
   }
 
   const [, payloadB64, signatureB64] = parts;
 
   let payloadBytes: Uint8Array;
   let signatureBytes: Uint8Array;
-  let payload: LicensePayload;
+  let payload: LicensePayloadV2;
 
   try {
     payloadBytes = base64UrlDecode(payloadB64);
@@ -100,69 +158,97 @@ export async function verifyLicenseToken(
     return { valid: false, error: 'Estrutura da licença corrompida ou ilegível.' };
   }
 
-  // 1. Validar campos essenciais
-  if (!payload.valid_until || !Array.isArray(payload.modules)) {
-    return { valid: false, error: 'Payload de licença incompleto.' };
+  // Validação dos campos obrigatórios da especificação v2
+  if (payload.v !== 2 || !payload.licence_id || !payload.customer?.name || !Array.isArray(payload.modules)) {
+    return { valid: false, error: 'Especificação do payload TIC2 inválida ou incompleta.' };
   }
 
-  // 2. Verificar Assinatura Criptográfica Ed25519
+  // 1. Validação Criptográfica da Assinatura Ed25519
   try {
     const pubKeyBytes = hexToBytes(effectivePublicKeyHex);
-    if (pubKeyBytes.length !== 32) {
-      return { valid: false, error: 'Chave pública do sistema inválida.' };
-    }
-
-    const isVerified = await ed.verifyAsync(signatureBytes, payloadBytes, pubKeyBytes);
-    if (!isVerified) {
-      return { valid: false, error: 'Assinatura digital da licença inválida ou adulterada.' };
+    const isSignatureValid = await ed.verifyAsync(signatureBytes, payloadBytes, pubKeyBytes);
+    if (!isSignatureValid) {
+      return { valid: false, error: 'Assinatura digital inválida. O ficheiro da licença foi adulterado ou a chave pública é incorreta.' };
     }
   } catch (err: any) {
-    return { valid: false, error: `Falha na verificação criptográfica: ${err?.message || 'Erro desconhecido'}` };
+    return { valid: false, error: `Erro na verificação da assinatura criptográfica: ${err?.message || 'Chave pública inválida'}` };
   }
 
-  // 3. Validação Temporal e Anti-Tampering de Relógio
-  const now = Date.now();
-  const validUntilMs = new Date(payload.valid_until).getTime();
+  // 2. Validação do Código de Instalação (se fornecido na licença)
+  if (payload.installation_id && payload.installation_id.trim().length > 0) {
+    const actualDeviceId = currentDeviceInstallationId || (await getOrCreateInstallationId());
+    const expectedId = payload.installation_id.trim().toUpperCase();
+    const actualId = actualDeviceId.trim().toUpperCase();
 
-  if (isNaN(validUntilMs)) {
-    return { valid: false, error: 'Data de expiração da licença inválida.' };
-  }
-
-  if (now > validUntilMs) {
-    return { valid: false, error: 'Licença expirada.', payload };
-  }
-
-  // 4. Detetar Recuo de Relógio (Anti-Rollback)
-  try {
-    const metaItem = await db.systemMeta.get(LAST_SEEN_TIMESTAMP_KEY);
-    const lastSeen = metaItem ? Number(metaItem.value) : 0;
-
-    if (lastSeen > 0 && now < lastSeen - clockToleranceMs) {
+    if (expectedId !== actualId) {
       return {
         valid: false,
-        error: 'Recuo de relógio do sistema detetado! Ajuste a hora correta do dispositivo.',
-        payload,
+        error: `Esta licença foi emitida exclusivamente para o dispositivo com código de instalação "${expectedId}", mas este dispositivo possui o código "${actualId}".`,
       };
     }
-
-    // Atualizar maior timestamp visto
-    if (now > lastSeen) {
-      await db.systemMeta.put({
-        key: LAST_SEEN_TIMESTAMP_KEY,
-        value: now,
-        updated_at: new Date().toISOString(),
-      });
-    }
-  } catch {
-    // Se Dexie estiver inacessível, não bloqueia o arranque básico
   }
 
-  const daysRemaining = Math.max(0, Math.ceil((validUntilMs - now) / (1000 * 60 * 60 * 24)));
+  // 3. Validação Anti-Recuo de Relógio (Clock Rollback Check)
+  const now = Date.now();
+  try {
+    const lastSeenRecord = await db.systemMeta.get(LAST_SEEN_TIMESTAMP_KEY);
+    if (lastSeenRecord && typeof lastSeenRecord.value === 'number') {
+      const lastSeen = lastSeenRecord.value;
+      if (now < lastSeen - clockToleranceMs) {
+        const diffHours = Math.round((lastSeen - now) / (1000 * 60 * 60));
+        console.warn(`[TiConta:License] Recuo do relógio detetado: ${diffHours} horas.`);
+        return {
+          valid: false,
+          clockRollbackHours: diffHours,
+          error: `A data do dispositivo parece incorrecta (recuou ${diffHours} horas). Corrige a data e tenta de novo.`,
+        };
+      }
+    }
+    // Atualiza o carimbo de tempo válido
+    await db.systemMeta.put({
+      key: LAST_SEEN_TIMESTAMP_KEY,
+      value: now,
+      updated_at: new Date(now).toISOString(),
+    });
+  } catch (storageErr) {
+    console.warn('[TiConta:License] Não foi possível verificar o carimbo temporal no IndexedDB:', storageErr);
+  }
+
+  // 4. Avaliação de estado por módulo (data de fim individual + tolerância de 7 dias)
+  const modulesStatus: Record<string, VerifiedModuleStatus> = {};
+
+  for (const m of payload.modules) {
+    const untilTimestamp = new Date(m.until).getTime();
+    if (isNaN(untilTimestamp)) {
+      continue;
+    }
+
+    const graceLimit = untilTimestamp + GRACE_PERIOD_MS;
+    const isValid = now <= graceLimit;
+    const isGracePeriod = now > untilTimestamp && now <= graceLimit;
+
+    // Dias restantes até ao fim do período normal (ou até ao fim da tolerância se já expirado)
+    const diffMs = untilTimestamp - now;
+    const daysRemaining = Math.ceil(diffMs / MS_PER_DAY);
+
+    modulesStatus[m.id] = {
+      id: m.id,
+      until: m.until,
+      isValid,
+      isGracePeriod,
+      daysRemaining,
+      expiresAtFormatted: new Date(m.until).toLocaleDateString('pt-MZ'),
+    };
+  }
 
   return {
     valid: true,
     payload,
     rawToken: cleanToken,
-    daysRemaining,
+    modulesStatus,
   };
 }
+
+// Compatibilidade transitória: export do nome antigo apontando para o validador v2
+export const verifyLicenseToken = verifyLicenseTokenV2;
+export type LicensePayload = LicensePayloadV2;

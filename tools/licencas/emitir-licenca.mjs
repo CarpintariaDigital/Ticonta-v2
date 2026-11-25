@@ -1,12 +1,21 @@
 #!/usr/bin/env node
 /**
- * Emissor Oficial de Licenças Criptográficas TIC1 — TiConta ERP v2
+ * Emissor CLI Oficial de Licenças Criptográficas TIC2 — TiConta ERP v2
  * Carpintaria Digital (Moçambique)
  * 
  * Uso:
- *   node emitir-licenca.mjs --nuit 100482914 --plano complete --modulos "pos,restaurant,accounting" --valido-ate 2027-12-31 --dispositivos 3
+ *   node emitir-licenca.mjs --cliente "Padaria Central" [--nuit 100482914] [--instalacao K7M2-9QXA] --modulos "pos,restaurant,quotes" --meses 12
  * 
- * Saída: Token TIC1.<payload_base64url>.<signature_base64url>
+ * Argumentos:
+ *   --cliente        Nome do cliente ou empresa (obrigatório)
+ *   --nuit           NUIT fiscal (opcional, 9 dígitos)
+ *   --instalacao     Código do dispositivo (opcional, ex: K7M2-9QXA)
+ *   --modulos        Lista de módulos separados por vírgula (ou "all")
+ *   --meses          Meses de validade para os módulos (por omissão: 1)
+ *   --dias           Dias de validade (alternativa a --meses, ex: 15 para testes)
+ *   --valido-ate     Data fixa ISO para os módulos (YYYY-MM-DD)
+ * 
+ * Saída: Token TIC2.<payload_base64url>.<signature_base64url>
  */
 
 import fs from 'fs';
@@ -51,101 +60,121 @@ function parseArgs() {
   return params;
 }
 
+function generateLicenceId() {
+  const prefix = 'LIC';
+  const year = new Date().getFullYear();
+  const rand = Math.random().toString(36).substring(2, 8).toUpperCase();
+  return `${prefix}-${year}-${rand}`;
+}
+
 async function main() {
   const params = parseArgs();
 
-  if (params.help || (!params.nuit && !params.plano)) {
+  if (params.help || !params.cliente) {
     console.log(`
-Uso do Emissor de Licenças TiConta v2:
+Uso do Emissor de Licenças TIC2 (TiConta v2):
   node emitir-licenca.mjs [opções]
 
 Opções Obrigatórias:
-  --nuit           NUIT da empresa cliente (ex: 100482914)
-  --plano          Nome do plano ('Básico', 'Profissional', 'Completo', 'Industrial Enterprise')
-  --valido-ate     Data de expiração ISO AAAA-MM-DD (ex: 2027-12-31)
+  --cliente <nome>         Nome da empresa ou cliente
 
-Opções Opcionais:
-  --modulos        Lista de módulos separados por vírgula (ex: "pos,restaurant,accounting" ou "*")
-  --dispositivos   Número máximo de dispositivos (padrão: 1)
-  --empresa-id     Identificador interno da empresa (padrão: derivado do NUIT)
-  --chave-privada  Caminho alternativo para o ficheiro da chave privada
+Opções de Validade:
+  --modulos <lista>        Módulos separados por vírgula (ex: quotes,inventory,restaurant)
+  --meses <num>            Número de meses de validade (omissão: 1)
+  --dias <num>             Número de dias de validade (ex: 7 ou 15 para teste)
+  --valido-ate <data>      Data de término específica (YYYY-MM-DD)
+
+Opções Opcionais de Controlo:
+  --nuit <nuit>            NUIT moçambicano (opcional)
+  --instalacao <codigo>    Código de instalação do dispositivo (opcional, ex: K7M2-9QXA)
+  --id <licence_id>        Identificador da licença (opcional)
+
+Exemplo:
+  node emitir-licenca.mjs --cliente "Supermercado Zimpeto" --modulos "inventory,quotes" --meses 6 --instalacao "A4K9-2P9Z"
 `);
-    process.exit(0);
+    process.exit(params.help ? 0 : 1);
   }
 
-  const nuit = String(params.nuit || '').trim();
-  if (!nuit || nuit.length !== 9 || !/^\d{9}$/.test(nuit)) {
-    console.error('❌ ERRO: O NUIT deve conter exatamente 9 dígitos numéricos moçambicanos!');
+  const configDir = path.join(os.homedir(), '.config', 'ticonta');
+  const privateKeyPath = path.join(configDir, 'ed25519_private.key');
+
+  if (!fs.existsSync(privateKeyPath)) {
+    console.error(`❌ Chave privada não encontrada em: ${privateKeyPath}`);
+    console.error('Execute primeiro: node tools/licencas/gerar-chaves.mjs');
     process.exit(1);
   }
 
-  const plano = String(params.plano || 'Profissional').trim();
-  const validUntilStr = String(params['valido-ate'] || '').trim();
-  if (!validUntilStr) {
-    console.error('❌ ERRO: Parâmetro --valido-ate é obrigatório (ex: --valido-ate 2027-12-31)!');
-    process.exit(1);
-  }
-
-  const validUntil = new Date(validUntilStr.includes('T') ? validUntilStr : `${validUntilStr}T23:59:59.000Z`);
-  if (isNaN(validUntil.getTime())) {
-    console.error('❌ ERRO: Data de expiração inválida!');
-    process.exit(1);
-  }
-
-  const modulesRaw = String(params.modulos || (plano.toLowerCase().includes('completo') ? '*' : 'pos,quotes,inventory')).trim();
-  const modules = modulesRaw.includes('*') ? ['*'] : modulesRaw.split(',').map((m) => m.trim().toLowerCase()).filter(Boolean);
-
-  const maxDevices = parseInt(params.dispositivos || '1', 10);
-  const companyId = String(params['empresa-id'] || nuit).trim();
-
-  // Localizar a chave privada (fora do repositório)
-  const defaultPrivPath = path.join(os.homedir(), '.config', 'ticonta', 'ed25519_private.key');
-  const privPath = params['chave-privada'] || defaultPrivPath;
-
-  if (!fs.existsSync(privPath)) {
-    console.error(`❌ ERRO: Chave privada não encontrada em: ${privPath}`);
-    console.error('👉 Execute primeiro: node tools/licencas/gerar-chaves.mjs para gerar as chaves oficiais.');
-    process.exit(1);
-  }
-
-  const privHex = fs.readFileSync(privPath, 'utf-8').trim();
+  const privHex = fs.readFileSync(privateKeyPath, 'utf-8').trim();
   const privBytes = hexToBytes(privHex);
 
+  const cliente = String(params.cliente).trim();
+  const nuit = params.nuit ? String(params.nuit).trim() : undefined;
+  const installationId = params.instalacao ? String(params.instalacao).trim().toUpperCase() : undefined;
+  const licenceId = params.id ? String(params.id).trim() : generateLicenceId();
+
+  // Calcular data de expiração
+  let untilDate;
+  if (params['valido-ate']) {
+    untilDate = new Date(`${params['valido-ate']}T23:59:59.000Z`);
+  } else if (params.dias) {
+    const days = parseInt(params.dias, 10);
+    untilDate = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+  } else {
+    const months = parseInt(params.meses || '1', 10);
+    const d = new Date();
+    d.setMonth(d.getMonth() + months);
+    untilDate = d;
+  }
+
+  const untilIso = untilDate.toISOString();
+
+  // Módulos
+  const modulosRaw = params.modulos ? String(params.modulos).split(',') : ['pos', 'quotes'];
+  const modulesList = modulosRaw
+    .map((m) => m.trim().toLowerCase())
+    .filter(Boolean)
+    .map((id) => ({
+      id,
+      until: untilIso,
+    }));
+
   const payload = {
-    nuit,
-    company_id: companyId,
-    plan: plano,
-    modules,
-    valid_until: validUntil.toISOString(),
+    v: 2,
+    licence_id: licenceId,
+    customer: {
+      name: cliente,
+      ...(nuit ? { nuit } : {}),
+    },
+    ...(installationId ? { installation_id: installationId } : {}),
     issued_at: new Date().toISOString(),
-    max_devices: maxDevices,
+    modules: modulesList,
   };
 
-  const payloadJson = JSON.stringify(payload);
-  const payloadBytes = new TextEncoder().encode(payloadJson);
+  const jsonStr = JSON.stringify(payload);
+  const payloadBytes = new TextEncoder().encode(jsonStr);
   const payloadB64 = base64UrlEncode(payloadBytes);
 
-  const signatureBytes = await ed.signAsync(payloadBytes, privBytes);
-  const signatureB64 = base64UrlEncode(signatureBytes);
+  const sigBytes = await ed.signAsync(payloadBytes, privBytes);
+  const sigB64 = base64UrlEncode(sigBytes);
 
-  const token = `TIC1.${payloadB64}.${signatureB64}`;
+  const token = `TIC2.${payloadB64}.${sigB64}`;
 
   console.log('\n================================================================');
-  console.log(' 🎟️ LICENÇA CRIPTOGRÁFICA EMITIDA COM SUCESSO');
-  console.log('================================================================');
-  console.log(`Empresa / NUIT:  ${nuit}`);
-  console.log(`Plano Oficial:   ${plano}`);
-  console.log(`Módulos Ativos:  ${modules.join(', ')}`);
-  console.log(`Dispositivos:    ${maxDevices}`);
-  console.log(`Validade:        ${validUntil.toLocaleDateString('pt-MZ')}`);
-  console.log('----------------------------------------------------------------');
-  console.log('CHAVE DE ATIVAÇÃO TIC1 (Copie toda a linha para o cliente):');
+  console.log(' 🎉 LICENÇA CRIPTOGRÁFICA TIC2 EMITIDA COM SUCESSO');
+  console.log('================================================================\n');
+  console.log(`Titular:          ${cliente}`);
+  if (nuit) console.log(`NUIT:             ${nuit}`);
+  if (installationId) console.log(`Dispositivo:      ${installationId}`);
+  console.log(`ID da Licença:    ${licenceId}`);
+  console.log(`Válido até:       ${untilIso.substring(0, 10)} (+ 7 dias de tolerância)`);
+  console.log(`Módulos:          ${modulesList.map((m) => m.id).join(', ')}`);
+  console.log('\n🔑 CHAVE OFICIAL DE ATIVAÇÃO TIC2 (COPIE E ENVIE AO CLIENTE):');
   console.log('----------------------------------------------------------------');
   console.log(token);
   console.log('----------------------------------------------------------------\n');
 }
 
 main().catch((err) => {
-  console.error('❌ Falha na emissão da licença:', err);
+  console.error('Erro na emissão da licença:', err);
   process.exit(1);
 });

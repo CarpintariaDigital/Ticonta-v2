@@ -1,10 +1,11 @@
 import { create } from 'zustand';
-import { licensingService, LicenseInfo } from '../services/licensing';
+import { licensingService } from '../services/licensing';
+import { useLicenseStore as useMainLicenseStore, LicenseInfoV2 } from './licenseStore';
 
 export type LicenseStatus = 'licensed' | 'unlicensed' | 'expired';
 
-export interface LicenseState {
-  license: LicenseInfo | null;
+export interface LicenseLegacyState {
+  license: LicenseInfoV2 | null;
   status: LicenseStatus;
   plan: string | null;
   activeModules: string[];
@@ -17,13 +18,13 @@ export interface LicenseState {
   error: string | null;
 
   hasModule: (moduleName: string) => boolean;
-  setLicenseData: (data: Partial<LicenseState>) => void;
+  setLicenseData: (data: Partial<LicenseLegacyState>) => void;
   loadLicense: () => Promise<void>;
   activateLicense: (key: string) => Promise<boolean>;
   checkExpiry: () => void;
 }
 
-export const useLicenseStore = create<LicenseState>((set, get) => ({
+export const useLicenseStore = create<LicenseLegacyState>((set, get) => ({
   license: null,
   status: 'unlicensed',
   plan: null,
@@ -46,30 +47,22 @@ export const useLicenseStore = create<LicenseState>((set, get) => ({
   loadLicense: async () => {
     set({ isLoading: true, error: null });
     try {
-      const info = licensingService.getLicenseInfo();
-      if (info) {
-        const days = licensingService.getDaysUntilExpiry();
-        const valid = days > 0;
-        set({
-          license: info,
-          licenseKey: info.license_key,
-          plan: info.plan,
-          activeModules: info.active_modules,
-          expiresAt: info.expires_at || null,
-          daysRemaining: days,
-          daysUntilExpiry: days,
-          isValid: valid,
-          status: valid ? 'licensed' : 'expired',
-          isLoading: false,
-        });
-      } else {
-        set({
-          license: null,
-          status: 'unlicensed',
-          isValid: false,
-          isLoading: false,
-        });
-      }
+      const mainStore = useMainLicenseStore.getState();
+      await mainStore.loadAndVerifySavedLicense();
+      const info = mainStore.license;
+      const valid = info.status === 'Ativa';
+      set({
+        license: info,
+        licenseKey: info.key,
+        plan: info.licenceId || null,
+        activeModules: Object.keys(info.modules).filter((m) => info.modules[m].isValid),
+        expiresAt: info.issuedAt || null,
+        daysRemaining: info.minDaysRemaining,
+        daysUntilExpiry: info.minDaysRemaining,
+        isValid: valid,
+        status: valid ? 'licensed' : 'unlicensed',
+        isLoading: false,
+      });
     } catch (err: any) {
       set({ error: err.message, isLoading: false });
     }
@@ -78,21 +71,27 @@ export const useLicenseStore = create<LicenseState>((set, get) => ({
   activateLicense: async (key: string) => {
     set({ isLoading: true, error: null });
     try {
-      const info = await licensingService.activateLicense(key);
-      const days = licensingService.getDaysUntilExpiry();
-      set({
-        license: info,
-        licenseKey: key,
-        plan: info.plan,
-        activeModules: info.active_modules,
-        expiresAt: info.expires_at || null,
-        daysRemaining: days,
-        daysUntilExpiry: days,
-        isValid: true,
-        status: 'licensed',
-        isLoading: false,
-      });
-      return true;
+      const res = await licensingService.activateLicense(key);
+      if (res.success) {
+        const info = useMainLicenseStore.getState().license;
+        const valid = info.status === 'Ativa';
+        set({
+          license: info,
+          licenseKey: key,
+          plan: info.licenceId || null,
+          activeModules: Object.keys(info.modules).filter((m) => info.modules[m].isValid),
+          expiresAt: info.issuedAt || null,
+          daysRemaining: info.minDaysRemaining,
+          daysUntilExpiry: info.minDaysRemaining,
+          isValid: true,
+          status: 'licensed',
+          isLoading: false,
+        });
+        return true;
+      } else {
+        set({ error: res.message, isLoading: false });
+        return false;
+      }
     } catch (err: any) {
       set({ error: err.message, isLoading: false });
       return false;
@@ -100,11 +99,11 @@ export const useLicenseStore = create<LicenseState>((set, get) => ({
   },
 
   checkExpiry: () => {
-    const days = licensingService.getDaysUntilExpiry();
-    const isValid = days > 0;
+    const info = useMainLicenseStore.getState().license;
+    const isValid = info.status === 'Ativa';
     set({
-      daysRemaining: days,
-      daysUntilExpiry: days,
+      daysRemaining: info.minDaysRemaining,
+      daysUntilExpiry: info.minDaysRemaining,
       isValid,
       status: isValid ? 'licensed' : 'expired',
     });

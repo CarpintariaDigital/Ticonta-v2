@@ -1,0 +1,17 @@
+[
+  { "id": "quotes", "preco_mensal_mzn": 0, "activo": true },
+  { "id": "inventory", "preco_mensal_mzn": 0, "activo": true },
+  { "id": "suppliers", "preco_mensal_mzn": 0, "activo": true },
+  { "id": "informal_sales", "preco_mensal_mzn": 0, "activo": true },
+  { "id": "crm", "preco_mensal_mzn": 0, "activo": true },
+  { "id": "restaurant", "preco_mensal_mzn": 0, "activo": true },
+  { "id": "auto_services", "preco_mensal_mzn": 0, "activo": true },
+  { "id": "takeaway", "preco_mensal_mzn": 0, "activo": true },
+  { "id": "manufacturing", "preco_mensal_mzn": 0, "activo": true },
+  { "id": "poultry", "preco_mensal_mzn": 0, "activo": true },
+  { "id": "projects", "preco_mensal_mzn": 0, "activo": true },
+  { "id": "accounting", "preco_mensal_mzn": 0, "activo": true },
+  { "id": "hr", "preco_mensal_mzn": 0, "activo": true },
+  { "id": "xitique", "preco_mensal_mzn": 0, "activo": true },
+  { "id": "savings", "preco_mensal_mzn": 0, "activo": true }
+]

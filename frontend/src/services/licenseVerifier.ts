@@ -46,6 +46,7 @@ export interface LicensePayloadV2 {
   licence_id: string;
   customer: LicenseCustomer;
   installation_id?: string;
+  max_users?: number;
   issued_at: string;
   modules: ModuleLicenseItem[];
 }

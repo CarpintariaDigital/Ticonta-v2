@@ -335,6 +335,10 @@ function renderLicenses() {
             <label>Desconto (%)</label>
             <input type="number" name="discount_percent" id="licDiscount" min="0" max="100" value="0" />
           </div>
+          <div class="field" style="flex:1;min-width:140px">
+            <label>Máx. Utilizadores (opcional)</label>
+            <input type="number" name="max_users" min="1" placeholder="Ilimitado" />
+          </div>
         </div>
 
         <label style="font-size:13px;font-weight:600">Módulos a incluir:</label>
@@ -638,6 +642,7 @@ function bindTabEvents() {
             months: Number(fd.get('months') || 1),
             days: Number(fd.get('days') || 15),
             discount_percent: Number(fd.get('discount_percent') || 0),
+            max_users: fd.get('max_users') ? Number(fd.get('max_users')) : null,
             modules,
             record_payment: fd.get('record_payment') === 'on',
           }),

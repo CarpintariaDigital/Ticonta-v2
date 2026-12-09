@@ -138,6 +138,7 @@ Exemplo:
       until: untilIso,
     }));
 
+  const maxUsers = params['max-usuarios'] ? Number(params['max-usuarios']) : undefined;
   const payload = {
     v: 2,
     licence_id: licenceId,
@@ -146,6 +147,7 @@ Exemplo:
       ...(nuit ? { nuit } : {}),
     },
     ...(installationId ? { installation_id: installationId } : {}),
+    ...(maxUsers && maxUsers > 0 ? { max_users: Math.trunc(maxUsers) } : {}),
     issued_at: new Date().toISOString(),
     modules: modulesList,
   };

@@ -52,6 +52,18 @@ export interface SystemMetaItem {
   updated_at: string;
 }
 
+export interface LocalUserItem {
+  id?: number;
+  operatorCode: string;
+  name: string;
+  email: string;
+  role: 'Admin' | 'Gerente' | 'Operador' | 'Mecânico' | 'Garçom';
+  pinHash: string;
+  allowedModules: string[];
+  active: boolean;
+  createdAt: string;
+}
+
 export class TiContaDatabase extends Dexie {
   syncQueue!: Table<SyncQueueItem, number>;
   sales!: Table<DBSaleItem, number>;
@@ -59,6 +71,7 @@ export class TiContaDatabase extends Dexie {
   customers!: Table<DBCustomerItem, number>;
   sessions!: Table<DBSessionItem, number>;
   systemMeta!: Table<SystemMetaItem, string>;
+  localUsers!: Table<LocalUserItem, number>;
 
   constructor() {
     super("TiContaDB");
@@ -69,6 +82,15 @@ export class TiContaDatabase extends Dexie {
       customers: "++id, name, phone",
       sessions: "++id, user_id, status, opened_at",
       systemMeta: "key",
+    });
+    this.version(2).stores({
+      syncQueue: "++id, client_mutation_id, entity, operation, status, created_at",
+      sales: "++id, total, client_id, created_at",
+      products: "++id, sku, name, active",
+      customers: "++id, name, phone",
+      sessions: "++id, user_id, status, opened_at",
+      systemMeta: "key",
+      localUsers: "++id, &operatorCode, email, role, active",
     });
   }
 

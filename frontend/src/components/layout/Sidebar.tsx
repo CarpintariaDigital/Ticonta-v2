@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { ShieldCheck, X, Home, LogOut } from 'lucide-react';
 import { useLicenseStore } from '@/store/licenseStore';
 import { useAuthStore } from '@/store/authStore';
+import { canUserAccessModule } from '@/services/localUsers';
 import { MODULE_REGISTRY, ModuleDefinition } from '@/config/modules';
 
 interface SidebarProps {
@@ -17,7 +18,7 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { license, isModuleAllowed } = useLicenseStore();
-  const { logout } = useAuthStore();
+  const { user, logout } = useAuthStore();
 
   const handleLogout = () => {
     logout();
@@ -31,8 +32,10 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
     }
   };
 
-  // Filtrar módulos: apenas módulos permitidos (core ou com licença válida)
-  const allowedModules = MODULE_REGISTRY.filter((mod) => isModuleAllowed(mod.id));
+  // Camada 1 (Licença) + Camada 2 (Permissão do Utilizador)
+  const allowedModules = MODULE_REGISTRY.filter(
+    (mod) => isModuleAllowed(mod.id) && canUserAccessModule(user, mod.id)
+  );
 
   // Agrupar por categorias
   const categoriesMap: { [cat: string]: { label: string; items: ModuleDefinition[] } } = {

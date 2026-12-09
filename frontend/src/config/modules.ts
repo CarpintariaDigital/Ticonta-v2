@@ -105,6 +105,17 @@ export const MODULE_REGISTRY: ModuleDefinition[] = [
     icon: Grid,
     isCore: true,
   },
+  {
+    id: 'users',
+    name: 'Equipa & Permissões',
+    description: 'Gestão local de utilizadores, PINs de acesso e permissões por perfil.',
+    route: '/dashboard/users',
+    category: 'core',
+    categoryLabel: 'NÚCLEO DO SISTEMA',
+    badge: 'Admin',
+    icon: Users,
+    isCore: true,
+  },
 
   // --- OPERAÇÕES & COMÉRCIO ---
   {

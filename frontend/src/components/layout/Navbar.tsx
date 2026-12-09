@@ -56,6 +56,7 @@ export function Navbar({ onToggleSidebar }: NavbarProps) {
     if (path.includes('/dashboard/xitique')) return 'Xitique Digital & Poupança Rotativa';
     if (path.includes('/dashboard/reports')) return 'Relatórios Gerenciais & Desempenho';
     if (path.includes('/dashboard/modules')) return 'Módulos Disponíveis & Expansão';
+    if (path.includes('/dashboard/users')) return 'Equipa, Utilizadores & Permissões';
     if (path.includes('/dashboard/license')) return 'A Minha Licença Offline (Ed25519)';
     if (path === '/dashboard') return 'Telemetria & Painel Executivo';
     return 'TiConta v2 ERP';

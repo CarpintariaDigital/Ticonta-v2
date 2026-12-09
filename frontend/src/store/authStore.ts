@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { LocalUserItem } from '@/services/db';
 
 export interface User {
   id: string;
@@ -6,6 +7,7 @@ export interface User {
   email: string;
   role: 'Admin' | 'Gerente' | 'Operador' | 'Mecânico' | 'Garçom';
   operatorCode: string;
+  allowedModules?: string[];
   shiftActive: boolean;
 }
 
@@ -23,6 +25,7 @@ interface AuthState {
   company: Company;
   isAuthenticated: boolean;
   login: (email: string, role?: User['role']) => void;
+  loginWithLocalUser: (localUser: LocalUserItem) => void;
   logout: () => void;
   toggleShift: () => void;
 }
@@ -34,6 +37,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     email: 'ildino@carpintaria.digital',
     role: 'Admin',
     operatorCode: 'OP-01',
+    allowedModules: ['*'],
     shiftActive: true,
   },
   company: {
@@ -52,7 +56,22 @@ export const useAuthStore = create<AuthState>((set) => ({
         name: email.split('@')[0],
         email,
         role,
-        operatorCode: 'OP-02',
+        operatorCode: role === 'Admin' ? 'OP-01' : 'OP-02',
+        allowedModules: role === 'Admin' ? ['*'] : undefined,
+        shiftActive: true,
+      },
+      isAuthenticated: true,
+    });
+  },
+  loginWithLocalUser: (localUser: LocalUserItem) => {
+    set({
+      user: {
+        id: `USR-${localUser.id ?? 1}`,
+        name: localUser.name,
+        email: localUser.email,
+        role: localUser.role,
+        operatorCode: localUser.operatorCode,
+        allowedModules: localUser.allowedModules,
         shiftActive: true,
       },
       isAuthenticated: true,

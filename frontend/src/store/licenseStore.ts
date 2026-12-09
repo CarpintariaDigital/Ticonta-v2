@@ -45,6 +45,7 @@ export interface LicenseInfoV2 {
   customerName: string;
   nuit?: string;
   installationId?: string;
+  maxUsers: number | null; // null = ilimitado
   issuedAt: string;
   modules: Record<string, ModuleActiveInfo>;
   activeModulesCount: number;
@@ -73,6 +74,7 @@ const INITIAL_UNLICENSED_STATE: LicenseInfoV2 = {
   licenceId: '',
   status: 'Sem licença',
   customerName: 'Modo Comunitário / Sem Licença',
+  maxUsers: 2,
   issuedAt: '',
   modules: {},
   activeModulesCount: 0,
@@ -87,6 +89,7 @@ const ROUTE_TO_ID_MAP: Record<string, string> = {
   'reports': 'reports',
   'license': 'license',
   'modules': 'modules_catalog',
+  'users': 'users',
   'quotes': 'quotes',
   'inventory': 'inventory',
   'suppliers': 'suppliers',
@@ -229,6 +232,7 @@ export const useLicenseStore = create<LicenseState>((set, get) => ({
         customerName: payload.customer.name,
         nuit: payload.customer.nuit,
         installationId: payload.installation_id,
+        maxUsers: typeof payload.max_users === 'number' && payload.max_users > 0 ? payload.max_users : null,
         issuedAt: payload.issued_at,
         modules: modulesMap,
         activeModulesCount: activeCount,
@@ -313,6 +317,7 @@ export const useLicenseStore = create<LicenseState>((set, get) => ({
           customerName: payload.customer.name,
           nuit: payload.customer.nuit,
           installationId: payload.installation_id,
+          maxUsers: typeof payload.max_users === 'number' && payload.max_users > 0 ? payload.max_users : null,
           issuedAt: payload.issued_at,
           modules: modulesMap,
           activeModulesCount: activeCount,

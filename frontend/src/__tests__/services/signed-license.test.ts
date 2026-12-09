@@ -298,7 +298,7 @@ describe("FASE 1c — Licença por Módulo, Catálogo e TIC2", () => {
 
     // Todos os CORE estão definidos
     for (const coreId of CORE_MODULE_IDS) {
-      expect(["dashboard", "pos", "reports", "license", "modules_catalog"]).toContain(coreId);
+      expect(["dashboard", "pos", "reports", "license", "modules_catalog", "users"]).toContain(coreId);
     }
   });
 });

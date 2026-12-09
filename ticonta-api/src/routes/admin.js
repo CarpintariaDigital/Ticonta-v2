@@ -331,6 +331,8 @@ export async function handleAdminRequest(request, env, url, corsHeaders, actorEm
 
     const licenseId = generateId('LIC');
     const issuedAt = now.toISOString();
+    const maxUsersRaw = Number(bodyRes.data.max_users || 0);
+    const maxUsers = Number.isFinite(maxUsersRaw) && maxUsersRaw > 0 ? Math.trunc(maxUsersRaw) : null;
 
     const payload = {
       v: 2,
@@ -340,6 +342,7 @@ export async function handleAdminRequest(request, env, url, corsHeaders, actorEm
         ...(customer.nuit ? { nuit: customer.nuit } : {}),
       },
       ...(installationId ? { installation_id: installationId } : {}),
+      ...(maxUsers ? { max_users: maxUsers } : {}),
       issued_at: issuedAt,
       modules: modulesList,
     };

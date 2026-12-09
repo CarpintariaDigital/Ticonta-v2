@@ -1,16 +1,26 @@
 name = "ticonta-api"
 main = "src/index.js"
-compatibility_date = "2024-01-01"
+compatibility_date = "2024-09-23"
+workers_dev = false
+preview_urls = false
+
+routes = [
+  { pattern = "licencas.carpintariadigital.com", custom_domain = true },
+  { pattern = "ticonta-api.carpintariadigital.com", custom_domain = true }
+]
+
+[assets]
+directory = "./painel"
+binding = "ASSETS"
+run_worker_first = true
 
 [[d1_databases]]
 binding = "DB"
 database_name = "ticonta-db"
-database_id = "SUBSTITUIR_APOS_CRIAR_NO_CLOUDFLARE"
+database_id = "1ba31cc3-9bd5-43d9-96a8-834067e505d6"
+migrations_dir = "migrations"
 
-[[kv_namespaces]]
-binding = "SESSIONS"
-id = "SUBSTITUIR_APOS_CRIAR_NO_CLOUDFLARE"
-
-[[r2_buckets]]
-binding = "STORAGE"
-bucket_name = "ticonta-storage"
+[vars]
+ACCESS_TEAM_DOMAIN = "carpintaria.cloudflareaccess.com"
+ACCESS_AUD = "38bf038b230c8f154c740536e37e583a897649e293920270d9f3428c79bbf94e"
+ALLOWED_ORIGINS = "https://ticonta.carpintariadigital.com"

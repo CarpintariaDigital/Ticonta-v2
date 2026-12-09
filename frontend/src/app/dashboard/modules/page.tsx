@@ -1,16 +1,25 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { ShoppingBag, CheckCircle2, MessageSquare, ArrowRight, ShieldCheck, Sparkles, AlertCircle } from 'lucide-react';
 import { useLicenseStore } from '@/store/licenseStore';
 import { MODULE_REGISTRY, getModulePrice } from '@/config/modules';
+import { fetchRemoteCatalog, requestModuleOnline, type RemoteCatalogItem } from '@/services/licenseSync';
 import { Card, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { formatMZN } from '@/lib/currency';
 
 export default function AvailableModulesPage() {
-  const { isModuleAllowed, installationId } = useLicenseStore();
+  const { isModuleAllowed, installationId, customerCode } = useLicenseStore();
+  const [remoteCatalog, setRemoteCatalog] = useState<RemoteCatalogItem[] | null>(null);
+  const [requestNotice, setRequestNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetchRemoteCatalog().then((items) => {
+      if (items) setRemoteCatalog(items);
+    });
+  }, []);
 
   // Módulos que não são core e que não estão licenciados
   const availableModules = MODULE_REGISTRY.filter((mod) => !mod.isCore && !isModuleAllowed(mod.id));
@@ -18,7 +27,19 @@ export default function AvailableModulesPage() {
 
   const whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_SUPPORT || '';
 
-  const handleRequestModule = (moduleName: string, moduleId: string) => {
+  const handleRequestModule = async (moduleName: string, moduleId: string) => {
+    const onlineRes = await requestModuleOnline({
+      installationId: installationId || 'NÃO_DEFINIDO',
+      customerCode,
+      modules: [moduleId],
+      message: `Pedido do módulo ${moduleName}`,
+    });
+
+    if (onlineRes.sentOnline) {
+      setRequestNotice(`Pedido do módulo "${moduleName}" enviado! Vamos ativá-lo em breve.`);
+      return;
+    }
+
     const text = encodeURIComponent(
       `Olá Carpintaria Digital! Gostaria de ativar o módulo *${moduleName}* no meu TiConta ERP v2.\n` +
       `Código de Instalação do meu dispositivo: \`${installationId || 'NÃO_DEFINIDO'}\`.\n` +
@@ -54,6 +75,11 @@ export default function AvailableModulesPage() {
       </div>
 
       {/* Módulos Disponíveis para Contratar */}
+      {requestNotice && (
+        <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-sans text-xs">
+          {requestNotice}
+        </div>
+      )}
       <div className="space-y-3">
         <h2 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
           <Sparkles size={14} className="text-amber-500" />
@@ -72,8 +98,9 @@ export default function AvailableModulesPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {availableModules.map((mod) => {
               const Icon = mod.icon;
+              const remoteMod = remoteCatalog?.find((r) => r.module_id === mod.id);
               const priceInfo = getModulePrice(mod.id);
-              const priceMzn = priceInfo?.preco_mensal_mzn ?? 0;
+              const priceMzn = remoteMod ? Math.round(remoteMod.price_month_cents / 100) : (priceInfo?.preco_mensal_mzn ?? 0);
 
               return (
                 <Card key={mod.id} className="border-slate-300 hover:border-emerald-500 transition-all bg-white flex flex-col justify-between">

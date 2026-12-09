@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#059669" />
+  <title>TiConta Licenças — Painel de Administração</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">TIC2</span>
+      <span>TiConta Licenças</span>
+    </div>
+    <span id="actorEmail" class="actor">A validar sessão...</span>
+  </header>
+
+  <nav class="nav-tabs" aria-label="Menu principal">
+    <button class="nav-btn active" data-tab="overview">Início</button>
+    <button class="nav-btn" data-tab="customers">Clientes</button>
+    <button class="nav-btn" data-tab="licenses">Licenças</button>
+    <button class="nav-btn" data-tab="catalog">Módulos e Preços</button>
+    <button class="nav-btn" data-tab="payments">Pagamentos</button>
+    <button class="nav-btn" data-tab="requests">Pedidos</button>
+    <button class="nav-btn" data-tab="audit">Actividade</button>
+  </nav>
+
+  <main id="app" class="container">
+    <div class="card">A carregar painel...</div>
+  </main>
+
+  <dialog id="confirmDialog">
+    <h3 id="confirmTitle" style="margin-top:0">Confirmar</h3>
+    <p id="confirmMessage" class="muted"></p>
+    <div class="row" style="justify-content:flex-end; margin-top:16px">
+      <button type="button" class="btn" id="confirmCancel">Cancelar</button>
+      <button type="button" class="btn btn-danger" id="confirmOk">Confirmar</button>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast"></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

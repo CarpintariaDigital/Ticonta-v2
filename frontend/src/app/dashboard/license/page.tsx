@@ -15,6 +15,7 @@ import {
   Sparkles,
   Smartphone,
   ExternalLink,
+  RefreshCw,
 } from 'lucide-react';
 import { useLicenseStore } from '@/store/licenseStore';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
@@ -27,17 +28,38 @@ export default function ClientLicensePage() {
   const {
     license,
     installationId,
+    customerCode,
+    isSyncing,
+    setCustomerCode,
+    syncLicenseWithServer,
     activateLicense,
     initInstallationId,
   } = useLicenseStore();
 
   const [keyInput, setKeyInput] = useState('');
+  const [customerCodeInput, setCustomerCodeInput] = useState(customerCode || '');
   const [copiedId, setCopiedId] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   useEffect(() => {
     initInstallationId();
   }, [initInstallationId]);
+
+  useEffect(() => {
+    if (customerCode && !customerCodeInput) {
+      setCustomerCodeInput(customerCode);
+    }
+  }, [customerCode, customerCodeInput]);
+
+  const handleSyncLicense = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCustomerCode(customerCodeInput);
+    const res = await syncLicenseWithServer(customerCodeInput);
+    setFeedback({
+      type: res.error ? 'error' : 'success',
+      message: res.message,
+    });
+  };
 
   const handleCopyInstallationId = () => {
     if (!installationId) return;
@@ -197,6 +219,38 @@ export default function ClientLicensePage() {
                 <span className="text-slate-500">Módulos Contratados:</span>
                 <span className="font-bold text-slate-800">{license.activeModulesCount}</span>
               </div>
+            </CardContent>
+          </Card>
+
+          {/* Ligar à minha conta / Sincronizar licença */}
+          <Card className="border-slate-300 bg-white">
+            <CardHeader className="p-4 bg-slate-50 border-b border-slate-200">
+              <CardTitle className="text-xs uppercase text-slate-800 font-bold flex items-center gap-1.5">
+                <RefreshCw size={15} className="text-emerald-700" />
+                <span>Ligar à Minha Conta</span>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-4 space-y-3">
+              <p className="text-[11px] text-slate-500 font-sans">
+                Se recebeu um Código de Cliente (ex.: CL-7K2M9QXA4B), insira-o abaixo para sincronizar renovações automaticamente quando tiver internet.
+              </p>
+              <form onSubmit={handleSyncLicense} className="space-y-2.5">
+                <Input
+                  value={customerCodeInput}
+                  onChange={(e) => setCustomerCodeInput(e.target.value.toUpperCase())}
+                  placeholder="CL-XXXXXXXXXX"
+                  className="font-mono text-xs uppercase"
+                />
+                <Button
+                  type="submit"
+                  variant="outline"
+                  disabled={isSyncing}
+                  className="w-full font-mono text-xs flex items-center justify-center gap-1.5"
+                >
+                  <RefreshCw size={13} className={isSyncing ? 'animate-spin' : ''} />
+                  <span>{isSyncing ? 'A sincronizar...' : 'Sincronizar licença'}</span>
+                </Button>
+              </form>
             </CardContent>
           </Card>
         </div>

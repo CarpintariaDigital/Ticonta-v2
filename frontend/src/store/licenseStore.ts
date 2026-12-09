@@ -18,6 +18,13 @@ import {
 } from '@/services/licenseVerifier';
 import { CORE_MODULE_IDS, getModuleById } from '@/config/modules';
 import { getOrCreateInstallationId } from '@/services/installationId';
+import {
+  getSavedCustomerCode,
+  isLicenseSyncEnabled,
+  saveCustomerCode,
+  syncLicenseFromServer,
+  type SyncLicenseResult,
+} from '@/services/licenseSync';
 
 export const RAW_TOKEN_STORAGE_KEY = 'ticonta_license_token_raw';
 
@@ -48,13 +55,17 @@ interface LicenseState {
   license: LicenseInfoV2;
   rawToken: string | null;
   installationId: string;
+  customerCode: string;
   isLoading: boolean;
+  isSyncing: boolean;
   error: string | null;
   activateLicense: (token: string) => Promise<{ success: boolean; message: string }>;
   isModuleAllowed: (moduleIdOrPath: string) => boolean;
   getModuleStatus: (moduleIdOrPath: string) => ModuleActiveInfo | undefined;
   loadAndVerifySavedLicense: () => Promise<void>;
   initInstallationId: () => Promise<string>;
+  setCustomerCode: (code: string) => void;
+  syncLicenseWithServer: (explicitCode?: string) => Promise<SyncLicenseResult>;
 }
 
 const INITIAL_UNLICENSED_STATE: LicenseInfoV2 = {
@@ -108,8 +119,41 @@ export const useLicenseStore = create<LicenseState>((set, get) => ({
   license: { ...INITIAL_UNLICENSED_STATE },
   rawToken: null,
   installationId: '',
+  customerCode: getSavedCustomerCode(),
   isLoading: false,
+  isSyncing: false,
   error: null,
+
+  setCustomerCode: (code: string) => {
+    const clean = saveCustomerCode(code);
+    set({ customerCode: clean });
+  },
+
+  syncLicenseWithServer: async (explicitCode?: string) => {
+    const state = get();
+    const currentInstId = state.installationId || (await getOrCreateInstallationId());
+    const codeToUse = (explicitCode !== undefined ? saveCustomerCode(explicitCode) : state.customerCode || getSavedCustomerCode()).trim();
+    if (explicitCode !== undefined) {
+      set({ customerCode: codeToUse });
+    }
+    set({ isSyncing: true });
+    try {
+      const res = await syncLicenseFromServer({
+        customerCode: codeToUse,
+        installationId: currentInstId,
+        onValidToken: (token) => get().activateLicense(token),
+      });
+      set({ isSyncing: false });
+      return res;
+    } catch (err: any) {
+      set({ isSyncing: false });
+      return {
+        synced: false,
+        updated: false,
+        message: err?.message || 'Erro ao sincronizar licença.',
+      };
+    }
+  },
 
   initInstallationId: async () => {
     const id = await getOrCreateInstallationId();
@@ -280,6 +324,11 @@ export const useLicenseStore = create<LicenseState>((set, get) => ({
       });
     } catch (err) {
       console.error('[TiConta:License] Falha ao verificar licença salva:', err);
+    }
+
+    // Sincronização automática ao arrancar apenas se NEXT_PUBLIC_LICENSE_SYNC_ENABLED === 'true'
+    if (isLicenseSyncEnabled() && getSavedCustomerCode()) {
+      void get().syncLicenseWithServer();
     }
   },
 }));

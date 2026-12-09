@@ -1,42 +1,52 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { 
-  Check, 
-  Sparkles, 
-  Send, 
-  MessageSquare, 
-  ShieldCheck, 
-  Calculator, 
-  Zap, 
-  Tag, 
-  Layers, 
-  ChevronRight,
+import React, { useMemo, useState } from 'react';
+import {
+  Check,
+  Sparkles,
+  Send,
+  Calculator,
+  Tag,
   TrendingDown,
-  Gift
+  ShieldCheck,
 } from 'lucide-react';
-import { usePricingCatalogStore } from '@/store/pricing_catalog.store';
+import { MODULE_REGISTRY, getModulePrice } from '@/config/modules';
 import { Button } from '@/components/ui/Button';
-import { Badge } from '@/components/ui/Badge';
+
+type BillingCycle = 'monthly' | 'semiannual' | 'annual';
+
+interface PricedModule {
+  id: string;
+  name: string;
+  description: string;
+  priceMzn: number;
+}
 
 export function PricingCalculatorSection() {
-  const { 
-    modules, 
-    plans, 
-    startingPriceMzn, 
-    fetchCatalog, 
-    calculateCustomPlan 
-  } = usePricingCatalogStore();
+  const optionalModules: PricedModule[] = useMemo(() => {
+    return MODULE_REGISTRY.filter((m) => !m.isCore)
+      .map((m) => {
+        const priceInfo = getModulePrice(m.id);
+        if (!priceInfo || !priceInfo.activo) return null;
+        return {
+          id: m.id,
+          name: m.name,
+          description: m.description,
+          priceMzn: priceInfo.preco_mensal_mzn,
+        };
+      })
+      .filter((m): m is PricedModule => m !== null);
+  }, []);
 
-  const [cycle, setCycle] = useState<'monthly' | 'semiannual' | 'annual'>('monthly');
-  const [selectedModules, setSelectedModules] = useState<string[]>(['pos', 'informal_sales', 'fiado', 'document_delivery']);
-  const [coupon, setCoupon] = useState<string>('');
-  const [appliedCoupon, setAppliedCoupon] = useState<string>('');
-  const [showCouponInput, setShowCouponInput] = useState<boolean>(false);
+  const startingPriceMzn = useMemo(() => {
+    if (optionalModules.length === 0) return 500;
+    return Math.min(...optionalModules.map((m) => m.priceMzn));
+  }, [optionalModules]);
 
-  useEffect(() => {
-    fetchCatalog();
-  }, [fetchCatalog]);
+  const [cycle, setCycle] = useState<BillingCycle>('monthly');
+  const [selectedModules, setSelectedModules] = useState<string[]>(() =>
+    optionalModules.slice(0, 2).map((m) => m.id)
+  );
 
   const toggleModule = (id: string) => {
     if (selectedModules.includes(id)) {
@@ -49,62 +59,117 @@ export function PricingCalculatorSection() {
   };
 
   const selectAll = () => {
-    setSelectedModules(modules.map((m) => m.module_id));
+    setSelectedModules(optionalModules.map((m) => m.id));
   };
 
-  const resetToStarter = () => {
-    setSelectedModules(['pos', 'informal_sales', 'fiado', 'document_delivery']);
+  const selectStarter = () => {
+    const starterIds = ['informal_sales', 'quotes'].filter((id) =>
+      optionalModules.some((m) => m.id === id)
+    );
+    setSelectedModules(
+      starterIds.length > 0 ? starterIds : optionalModules.slice(0, 1).map((m) => m.id)
+    );
   };
 
-  const calculation = calculateCustomPlan(selectedModules, cycle, appliedCoupon);
+  const calculation = useMemo(() => {
+    const chosen = optionalModules.filter((m) => selectedModules.includes(m.id));
+    const monthlySubtotal = chosen.reduce((acc, m) => acc + m.priceMzn, 0);
+
+    const appliedDiscounts: string[] = [];
+    let effectiveMonthly = monthlySubtotal;
+
+    if (chosen.length >= 3) {
+      effectiveMonthly = effectiveMonthly * 0.9;
+      appliedDiscounts.push('Desconto Combo 3+ Módulos (-10%)');
+    }
+
+    const months = cycle === 'annual' ? 12 : cycle === 'semiannual' ? 6 : 1;
+    let cycleMultiplier = 1;
+    if (cycle === 'semiannual') {
+      cycleMultiplier = 0.9;
+      appliedDiscounts.push('Desconto Ciclo Semestral (-10%)');
+    } else if (cycle === 'annual') {
+      cycleMultiplier = 0.8;
+      appliedDiscounts.push('Desconto Ciclo Anual (-20% / 2 Meses Grátis)');
+    }
+
+    const finalMonthly = Math.round(effectiveMonthly * cycleMultiplier);
+    const cycleTotal = finalMonthly * months;
+    const totalWithoutDiscount = monthlySubtotal * months;
+    const totalDiscount = Math.max(0, totalWithoutDiscount - cycleTotal);
+
+    return {
+      chosen,
+      monthlySubtotal,
+      effectiveMonthly: finalMonthly,
+      cycleTotal,
+      totalDiscount,
+      appliedDiscounts,
+    };
+  }, [optionalModules, selectedModules, cycle]);
 
   const formatMZN = (val: number) => {
     return new Intl.NumberFormat('pt-MZ', {
       style: 'currency',
       currency: 'MZN',
       maximumFractionDigits: 0,
-    }).format(val).replace('MZN', 'MT');
-  };
-
-  const handleApplyCoupon = (e: React.FormEvent) => {
-    e.preventDefault();
-    setAppliedCoupon(coupon.trim().toUpperCase());
+    })
+      .format(val)
+      .replace('MZN', 'MT');
   };
 
   const generateWhatsAppOrderLink = () => {
-    const chosenNames = calculation.breakdown.map((b) => b.name).join(', ');
-    const cycleText = cycle === 'annual' ? 'Anual (20% desconto)' : cycle === 'semiannual' ? 'Semestral (10% desconto)' : 'Mensal';
+    const chosenNames = calculation.chosen.map((m) => m.name).join(', ');
+    const cycleText =
+      cycle === 'annual'
+        ? 'Anual (-20%)'
+        : cycle === 'semiannual'
+          ? 'Semestral (-10%)'
+          : 'Mensal';
+
     const text = encodeURIComponent(
-      `Olá Carpintaria Digital! Gostaria de ativar a minha licença do TiConta ERP v2:\n\n` +
-      `📦 *Módulos Escolhidos:* ${chosenNames}\n` +
-      `⏱️ *Ciclo de Pagamento:* ${cycleText}\n` +
-      `💰 *Total:* ${formatMZN(calculation.cycle_total_mzn)} (${formatMZN(calculation.effective_monthly_mzn)}/mês)\n` +
-      (appliedCoupon ? `🎟️ *Cupão:* ${appliedCoupon}\n` : '') +
-      `\nPoderiam emitir a minha chave de ativação para o meu dispositivo?`
+      `Olá Carpintaria Digital! Gostaria de ativar uma licença do TiConta ERP v2:\n\n` +
+        `📦 *Módulos Escolhidos:* ${chosenNames}\n` +
+        `⏱️ *Ciclo:* ${cycleText}\n` +
+        `💰 *Total:* ${formatMZN(calculation.cycleTotal)} (${formatMZN(calculation.effectiveMonthly)}/mês)\n\n` +
+        `Podem emitir a minha chave de ativação?`
     );
-    return `https://wa.me/258840000000?text=${text}`;
+
+    const whatsappNumber = (process.env.NEXT_PUBLIC_WHATSAPP_SUPPORT || '').replace(/\D/g, '');
+    return whatsappNumber
+      ? `https://wa.me/${whatsappNumber}?text=${text}`
+      : `https://wa.me/?text=${text}`;
   };
 
   return (
     <section id="pricing" className="py-16 px-6 bg-slate-900 text-white border-t border-slate-800">
-      <div className="max-w-6xl mx-auto space-y-12">
-        {/* Header com destaque nos 300 MT */}
+      <div className="max-w-6xl mx-auto space-y-10">
+        {/* Cabeçalho */}
         <div className="text-center space-y-4">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-mono text-xs">
             <Sparkles size={14} className="text-emerald-400" />
-            <span>TRANSPARÊNCIA TOTAL • SEM CUSTOS OCULTOS • SEM FIDELIZAÇÃO</span>
+            <span>TRANSPARÊNCIA TOTAL • LICENCIAMENTO POR MÓDULO • SEM FIDELIZAÇÃO</span>
           </div>
 
           <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight font-mono text-white">
             Preços Justos para Moçambique <br />
-            <span className="text-emerald-400">Módulos & Planos a partir de {startingPriceMzn} MT / mês</span>
+            <span className="text-emerald-400">
+              Módulos opcionais a partir de {formatMZN(startingPriceMzn)} / mês
+            </span>
           </h2>
 
           <p className="text-slate-300 text-xs sm:text-sm max-w-2xl mx-auto font-sans leading-relaxed">
-            Escolha um pacote pronto ou monte o seu próprio sistema à medida do seu comércio. Pague apenas pelos módulos que realmente utiliza na sua banca, loja ou empresa.
+            O núcleo essencial (Dashboard, Terminal POS e Relatórios) é gratuito. Monte o seu
+            sistema escolhendo apenas os módulos de que a sua empresa realmente precisa.
           </p>
 
-          {/* Seletor de Ciclo de Pagamento */}
+          {/* Núcleo Gratuito */}
+          <div className="inline-flex flex-wrap items-center justify-center gap-2 px-4 py-2 rounded-lg bg-slate-800/80 border border-slate-700 text-xs font-mono text-emerald-300">
+            <ShieldCheck size={15} className="text-emerald-400 shrink-0" />
+            <span>Núcleo Gratuito Incluído: Dashboard Geral + Terminal POS + Relatórios</span>
+          </div>
+
+          {/* Seletor de Ciclo */}
           <div className="pt-2 flex items-center justify-center">
             <div className="bg-slate-800 p-1 rounded-lg border border-slate-700 flex items-center gap-1 font-mono text-xs">
               <button
@@ -143,106 +208,15 @@ export function PricingCalculatorSection() {
               >
                 <span>Anual</span>
                 <span className="bg-amber-950 text-amber-300 text-[10px] px-1.5 py-0.2 rounded border border-amber-500/30 font-bold">
-                  2 Meses Grátis (-20%)
+                  -20%
                 </span>
               </button>
             </div>
           </div>
         </div>
 
-        {/* Grade de Planos Predefinidos */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-          {plans.map((p) => {
-            const isHighlighted = p.plan_id === 'starter' || p.plan_id === 'basic';
-            const multiplier = cycle === 'annual' ? 0.8 : cycle === 'semiannual' ? 0.9 : 1;
-            const effectivePrice = Math.round(p.monthly_price_mzn * multiplier);
-
-            return (
-              <div
-                key={p.plan_id}
-                className={`rounded-xl p-5 flex flex-col justify-between transition-all border ${
-                  isHighlighted
-                    ? 'bg-slate-800/90 border-emerald-500/50 shadow-lg shadow-emerald-950/40 relative'
-                    : 'bg-slate-800/50 border-slate-700 hover:border-slate-600'
-                }`}
-              >
-                {p.badge && (
-                  <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                    <span className="bg-emerald-500 text-slate-950 font-bold font-mono text-[10px] px-2.5 py-0.5 rounded-full uppercase tracking-wider shadow-xs">
-                      {p.badge}
-                    </span>
-                  </div>
-                )}
-
-                <div className="space-y-4">
-                  <div>
-                    <h3 className="text-base font-bold font-mono text-white">{p.name}</h3>
-                    <p className="text-slate-400 text-xs mt-1 font-sans">{p.description}</p>
-                  </div>
-
-                  <div className="pt-2 border-t border-slate-700/60">
-                    <div className="flex items-baseline gap-1">
-                      <span className="text-2xl sm:text-3xl font-extrabold font-mono text-emerald-400">
-                        {formatMZN(effectivePrice)}
-                      </span>
-                      <span className="text-xs text-slate-400 font-mono">/ mês</span>
-                    </div>
-                    {cycle !== 'monthly' && (
-                      <p className="text-[11px] text-emerald-400/80 font-mono mt-0.5">
-                        Faturado {cycle === 'annual' ? 'anualmente' : 'semestralmente'}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="space-y-2 pt-2">
-                    <p className="text-[11px] font-mono text-slate-400 uppercase tracking-wider">Módulos Inclusos:</p>
-                    <ul className="space-y-1.5 text-xs text-slate-300 font-sans">
-                      {p.included_modules.includes('*') ? (
-                        <li className="flex items-center gap-2 text-emerald-300 font-medium">
-                          <Check size={14} className="text-emerald-400 shrink-0" />
-                          <span>Todos os 13 Módulos do Sistema</span>
-                        </li>
-                      ) : (
-                        p.included_modules.map((mId) => {
-                          const modInfo = modules.find((m) => m.module_id === mId);
-                          return (
-                            <li key={mId} className="flex items-center gap-2">
-                              <Check size={14} className="text-emerald-400 shrink-0" />
-                              <span>{modInfo ? modInfo.name : mId}</span>
-                            </li>
-                          );
-                        })
-                      )}
-                    </ul>
-                  </div>
-                </div>
-
-                <div className="pt-6">
-                  <a
-                    href={`https://wa.me/258840000000?text=${encodeURIComponent(
-                      `Olá Carpintaria Digital! Quero aderir ao plano *${p.name}* do TiConta v2 ERP (${formatMZN(effectivePrice)}/mês no ciclo ${cycle}). Poderiam dar seguimento à ativação?`
-                    )}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="block"
-                  >
-                    <Button
-                      variant={isHighlighted ? 'primary' : 'outline'}
-                      size="sm"
-                      className="w-full font-mono text-xs flex items-center justify-center gap-1.5"
-                    >
-                      <MessageSquare size={13} />
-                      <span>Aderir via WhatsApp</span>
-                    </Button>
-                  </a>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* SIMULADOR INTERATIVO: MONTE O SEU PACOTE */}
-        <div className="rounded-2xl bg-gradient-to-b from-slate-800 to-slate-850 p-6 sm:p-8 border border-slate-700 shadow-xl space-y-8">
+        {/* SIMULADOR INTERATIVO POR MÓDULO */}
+        <div className="rounded-2xl bg-slate-800/70 p-6 sm:p-8 border border-slate-700 shadow-xl space-y-8">
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-slate-700 pb-5">
             <div>
               <div className="flex items-center gap-2 text-emerald-400 font-mono text-xs font-bold uppercase tracking-wider">
@@ -250,20 +224,21 @@ export function PricingCalculatorSection() {
                 <span>Simulador Personalizado</span>
               </div>
               <h3 className="text-xl sm:text-2xl font-bold font-mono text-white mt-1">
-                Monte o Seu Pacote Personalizado
+                Monte o Seu Pacote à Medida
               </h3>
               <p className="text-xs sm:text-sm text-slate-300 font-sans mt-0.5">
-                Selecione os módulos que o seu comércio necessita e veja os descontos aplicados em tempo real.
+                Selecione os módulos que o seu negócio necessita. Ao escolher 3 ou mais módulos ganha
+                10% de desconto automático.
               </p>
             </div>
 
             <div className="flex items-center gap-2 font-mono text-xs">
               <button
                 type="button"
-                onClick={resetToStarter}
-                className="px-3 py-1.5 rounded-md bg-slate-700 hover:bg-slate-600 text-slate-300 hover:text-white transition-all"
+                onClick={selectStarter}
+                className="px-3 py-1.5 rounded-md bg-slate-700 hover:bg-slate-600 text-slate-200 transition-all"
               >
-                Micro Starter (300 MT)
+                Essencial (2 Módulos)
               </button>
               <button
                 type="button"
@@ -276,14 +251,14 @@ export function PricingCalculatorSection() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            {/* Lista de Módulos Selecionáveis */}
+            {/* Lista de Módulos do Catálogo Oficial */}
             <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {modules.map((m) => {
-                const isSelected = selectedModules.includes(m.module_id);
+              {optionalModules.map((m) => {
+                const isSelected = selectedModules.includes(m.id);
                 return (
                   <div
-                    key={m.module_id}
-                    onClick={() => toggleModule(m.module_id)}
+                    key={m.id}
+                    onClick={() => toggleModule(m.id)}
                     className={`p-3.5 rounded-lg border cursor-pointer select-none transition-all flex items-start gap-3 ${
                       isSelected
                         ? 'bg-emerald-950/40 border-emerald-500/60 shadow-xs'
@@ -301,12 +276,16 @@ export function PricingCalculatorSection() {
                     </div>
 
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-1">
-                        <span className={`font-mono text-xs font-bold truncate ${isSelected ? 'text-white' : 'text-slate-300'}`}>
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`font-mono text-xs font-bold truncate ${
+                            isSelected ? 'text-white' : 'text-slate-300'
+                          }`}
+                        >
                           {m.name}
                         </span>
                         <span className="font-mono text-xs text-emerald-400 font-bold shrink-0">
-                          {formatMZN(m.base_price_mzn)}
+                          {formatMZN(m.priceMzn)}
                         </span>
                       </div>
                       <p className="text-[11px] text-slate-400 line-clamp-2 mt-0.5 font-sans leading-tight">
@@ -318,7 +297,7 @@ export function PricingCalculatorSection() {
               })}
             </div>
 
-            {/* Resumo do Cálculo e Descontos */}
+            {/* Resumo do Cálculo */}
             <div className="bg-slate-900/80 rounded-xl p-5 border border-slate-700 flex flex-col justify-between space-y-6">
               <div className="space-y-4">
                 <h4 className="font-mono text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
@@ -329,19 +308,24 @@ export function PricingCalculatorSection() {
                 <div className="space-y-2 border-b border-slate-800 pb-4 text-xs font-mono">
                   <div className="flex justify-between text-slate-400">
                     <span>Módulos Selecionados:</span>
-                    <span className="text-white font-bold">{calculation.selected_modules_count}</span>
+                    <span className="text-white font-bold">{calculation.chosen.length}</span>
                   </div>
 
                   <div className="flex justify-between text-slate-400">
                     <span>Subtotal Mensal:</span>
-                    <span className="text-white">{formatMZN(calculation.monthly_subtotal_mzn)}</span>
+                    <span className="text-white">{formatMZN(calculation.monthlySubtotal)}</span>
                   </div>
 
-                  {calculation.applied_discounts.length > 0 && (
+                  {calculation.appliedDiscounts.length > 0 && (
                     <div className="space-y-1 pt-1.5">
-                      <span className="text-[11px] text-emerald-400 font-bold">Descontos Aplicados:</span>
-                      {calculation.applied_discounts.map((d, i) => (
-                        <div key={i} className="flex items-center gap-1 text-[11px] text-emerald-300 font-sans">
+                      <span className="text-[11px] text-emerald-400 font-bold">
+                        Descontos Aplicados:
+                      </span>
+                      {calculation.appliedDiscounts.map((d, i) => (
+                        <div
+                          key={i}
+                          className="flex items-center gap-1 text-[11px] text-emerald-300 font-sans"
+                        >
                           <TrendingDown size={12} className="text-emerald-400 shrink-0" />
                           <span>{d}</span>
                         </div>
@@ -349,65 +333,38 @@ export function PricingCalculatorSection() {
                     </div>
                   )}
 
-                  {calculation.cycle_discount_mzn > 0 && (
+                  {calculation.totalDiscount > 0 && (
                     <div className="flex justify-between text-emerald-400 font-bold pt-1">
-                      <span>Total Desconto:</span>
-                      <span>-{formatMZN(calculation.cycle_discount_mzn)}</span>
-                    </div>
-                  )}
-                </div>
-
-                {/* Cupão Promocional */}
-                <div className="space-y-2">
-                  {!showCouponInput ? (
-                    <button
-                      type="button"
-                      onClick={() => setShowCouponInput(true)}
-                      className="text-xs text-emerald-400 hover:text-emerald-300 font-mono flex items-center gap-1"
-                    >
-                      <Gift size={13} />
-                      <span>Tem um cupão de desconto?</span>
-                    </button>
-                  ) : (
-                    <form onSubmit={handleApplyCoupon} className="flex gap-2">
-                      <input
-                        type="text"
-                        placeholder="Ex: CARPINTARIA300"
-                        value={coupon}
-                        onChange={(e) => setCoupon(e.target.value)}
-                        className="bg-slate-800 border border-slate-700 rounded px-2.5 py-1 text-xs text-white font-mono uppercase focus:outline-hidden focus:border-emerald-500 flex-1"
-                      />
-                      <Button type="submit" variant="outline" size="sm" className="font-mono text-xs">
-                        Aplicar
-                      </Button>
-                    </form>
-                  )}
-                  {appliedCoupon && (
-                    <div className="text-[11px] text-emerald-300 font-mono flex items-center gap-1">
-                      <Check size={12} />
-                      <span>Cupão <strong>{appliedCoupon}</strong> ativo!</span>
+                      <span>Poupança Total:</span>
+                      <span>-{formatMZN(calculation.totalDiscount)}</span>
                     </div>
                   )}
                 </div>
 
                 {/* Preço Final */}
                 <div className="pt-2">
-                  <div className="text-[11px] text-slate-400 font-mono">VALOR TOTAL DO INVESTIMENTO:</div>
+                  <div className="text-[11px] text-slate-400 font-mono">
+                    VALOR TOTAL DO INVESTIMENTO:
+                  </div>
                   <div className="flex items-baseline gap-1.5 mt-0.5">
                     <span className="text-3xl font-extrabold font-mono text-emerald-400">
-                      {formatMZN(calculation.cycle_total_mzn)}
+                      {formatMZN(calculation.cycleTotal)}
                     </span>
                     <span className="text-xs text-slate-400 font-mono">
-                      ({formatMZN(calculation.effective_monthly_mzn)}/mês)
+                      ({formatMZN(calculation.effectiveMonthly)}/mês)
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-400 font-mono mt-0.5">
-                    {cycle === 'annual' ? 'Pagamento anual único' : cycle === 'semiannual' ? 'Pagamento semestral' : 'Pagamento mensal'} • Ativação imediata
+                    {cycle === 'annual'
+                      ? 'Pagamento anual único'
+                      : cycle === 'semiannual'
+                        ? 'Pagamento semestral'
+                        : 'Pagamento mensal'}{' '}
+                    • Ativação imediata
                   </p>
                 </div>
               </div>
 
-              {/* Botão de Envio WhatsApp */}
               <div className="pt-2">
                 <a
                   href={generateWhatsAppOrderLink()}

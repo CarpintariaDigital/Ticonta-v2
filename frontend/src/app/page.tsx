@@ -112,7 +112,7 @@ export default function LandingPage() {
           </h1>
 
           <p className="max-w-3xl mx-auto text-sm md:text-base text-slate-600 leading-relaxed font-sans">
-            Elimine custos com bobinas térmicas e impressoras lentas. No <strong>TiConta v2</strong>, cada venda, recibo, ordem de serviço, cobrança amigável de fiado e confirmação de entrega é transmitida instantaneamente para o telemóvel do cliente via <strong>WhatsApp e SMS</strong> com conformidade fiscal do <strong>IVA a 16%</strong>, contabilidade <strong>PGC-NIRF</strong> e chaves criptográficas <strong>HMAC-SHA256</strong>.
+            Elimine custos com bobinas térmicas e impressoras lentas. No <strong>TiConta v2</strong>, cada venda, recibo, ordem de serviço, cobrança amigável de fiado e confirmação de entrega é transmitida instantaneamente para o telemóvel do cliente via <strong>WhatsApp e SMS</strong> com conformidade fiscal do <strong>IVA a 16%</strong>, contabilidade <strong>PGC-NIRF</strong> e ativação de módulos que funciona <strong>mesmo sem internet</strong>.
           </p>
 
           <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
@@ -159,9 +159,9 @@ export default function LandingPage() {
             <div className="p-3 bg-white border border-slate-300 rounded shadow-2xs">
               <div className="flex items-center gap-2 text-emerald-800 font-bold text-xs">
                 <KeyRound size={14} />
-                <span>HMAC-SHA256</span>
+                <span>Ativação Offline</span>
               </div>
-              <p className="text-[11px] text-slate-500 mt-1 font-sans">Chaves de ativação invioláveis e seguras.</p>
+              <p className="text-[11px] text-slate-500 mt-1 font-sans">Códigos de ativação seguros, sem depender de internet.</p>
             </div>
           </div>
         </div>
@@ -172,7 +172,7 @@ export default function LandingPage() {
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
           <div>
             <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-mono">
-              SUÍTE DE MÓDULOS INDUSTRIAIS & SETORIAIS
+              MÓDULOS PARA O SEU NEGÓCIO
             </h2>
             <p className="text-xs sm:text-sm text-slate-500 mt-1 font-sans">
               Solução completa para comércio, restauração, oficinas, agropecuária, indústria, obras e finanças.
@@ -444,10 +444,10 @@ export default function LandingPage() {
                 <KeyRound size={18} />
               </div>
               <h3 className="text-sm font-bold text-slate-900 font-mono">
-                Licença Criptográfica
+                Licença &amp; Ativação
               </h3>
               <p className="text-xs text-slate-600 leading-relaxed font-sans">
-                Ativação oficial via HMAC-SHA256, verificação offline de validade e controlo de dias restantes por empresa.
+                Ativação simples por código, verificação sem internet e controlo claro dos dias restantes de cada módulo.
               </p>
             </div>
             <div className="pt-4">

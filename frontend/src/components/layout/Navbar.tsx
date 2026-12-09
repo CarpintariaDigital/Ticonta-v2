@@ -82,7 +82,7 @@ export function Navbar({ onToggleSidebar }: NavbarProps) {
           </h1>
         </div>
         <span className="hidden xl:inline-block px-2 py-0.5 bg-slate-100 border border-slate-200 text-slate-600 text-[10px] font-mono rounded">
-          MODO: INDUSTRIAL v2.4
+          TICONTA v2.4 • OFFLINE-FIRST
         </span>
       </div>
 

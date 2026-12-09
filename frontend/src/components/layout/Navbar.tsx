@@ -2,13 +2,14 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { 
   Building2, 
   UserCircle, 
   Power, 
   Clock, 
-  KeyRound,
+  Home,
+  LogIn,
   Menu
 } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
@@ -20,7 +21,13 @@ interface NavbarProps {
 
 export function Navbar({ onToggleSidebar }: NavbarProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const { user, company, toggleShift, logout } = useAuthStore();
+
+  const handleLogout = () => {
+    logout();
+    router.push('/login');
+  };
   const { license } = useLicenseStore();
   const [time, setTime] = React.useState<string>('');
 
@@ -48,7 +55,8 @@ export function Navbar({ onToggleSidebar }: NavbarProps) {
     if (path.includes('/dashboard/hr')) return 'Recursos Humanos & Folha de Salários (INSS/IRPS)';
     if (path.includes('/dashboard/xitique')) return 'Xitique Digital & Poupança Rotativa';
     if (path.includes('/dashboard/reports')) return 'Relatórios Gerenciais & Desempenho';
-    if (path.includes('/dashboard/license')) return 'Gestão de Licença Criptográfica (HMAC-SHA256)';
+    if (path.includes('/dashboard/modules')) return 'Módulos Disponíveis & Expansão';
+    if (path.includes('/dashboard/license')) return 'A Minha Licença Offline (Ed25519)';
     if (path === '/dashboard') return 'Telemetria & Painel Executivo';
     return 'TiConta v2 ERP';
   };
@@ -93,8 +101,18 @@ export function Navbar({ onToggleSidebar }: NavbarProps) {
           <span className="text-[10px] text-slate-400">({company.nuit})</span>
         </div>
 
+        {/* Botão Voltar ao Site */}
+        <Link
+          href="/"
+          className="flex items-center gap-1 px-2 py-1 text-slate-600 hover:text-emerald-700 hover:bg-slate-100 rounded border border-slate-200 transition text-[11px]"
+          title="Voltar à página inicial do site"
+        >
+          <Home size={13} className="shrink-0" />
+          <span className="hidden sm:inline">Site</span>
+        </Link>
+
         {/* User / Shift Button */}
-        {user && (
+        {user ? (
           <div className="flex items-center gap-1 sm:gap-2">
             <button
               onClick={toggleShift}
@@ -113,13 +131,23 @@ export function Navbar({ onToggleSidebar }: NavbarProps) {
             </button>
 
             <button
-              onClick={logout}
-              className="p-1 text-slate-400 hover:text-red-600 hover:bg-slate-100 rounded transition"
-              title="Terminar Sessão"
+              onClick={handleLogout}
+              className="flex items-center gap-1 px-2 py-1 text-slate-600 hover:text-red-600 hover:bg-red-50 rounded border border-slate-200 transition text-[11px]"
+              title="Terminar Sessão e ir para o Login"
             >
-              <Power size={13} />
+              <Power size={13} className="shrink-0" />
+              <span className="hidden sm:inline">Sair</span>
             </button>
           </div>
+        ) : (
+          <Link
+            href="/login"
+            className="flex items-center gap-1 px-2 py-1 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded border border-emerald-200 transition text-[11px]"
+            title="Iniciar Sessão"
+          >
+            <LogIn size={13} className="shrink-0" />
+            <span>Entrar</span>
+          </Link>
         )}
       </div>
     </header>

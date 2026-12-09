@@ -2,9 +2,10 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { ShieldCheck, ChevronRight, X } from 'lucide-react';
+import { usePathname, useRouter } from 'next/navigation';
+import { ShieldCheck, X, Home, LogOut } from 'lucide-react';
 import { useLicenseStore } from '@/store/licenseStore';
+import { useAuthStore } from '@/store/authStore';
 import { MODULE_REGISTRY, ModuleDefinition } from '@/config/modules';
 
 interface SidebarProps {
@@ -14,7 +15,15 @@ interface SidebarProps {
 
 export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const { license, isModuleAllowed } = useLicenseStore();
+  const { logout } = useAuthStore();
+
+  const handleLogout = () => {
+    logout();
+    if (onClose) onClose();
+    router.push('/login');
+  };
 
   const handleLinkClick = () => {
     if (onClose) {
@@ -160,6 +169,25 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
               <span className="text-slate-300">{license.activeModulesCount} contratado(s)</span>
             </div>
           </Link>
+
+          <div className="grid grid-cols-2 gap-2 mt-2">
+            <Link
+              href="/"
+              onClick={handleLinkClick}
+              className="flex items-center justify-center gap-1.5 py-1.5 px-2 rounded bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:border-slate-600 transition text-[11px]"
+            >
+              <Home size={12} />
+              <span>Voltar ao Site</span>
+            </Link>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="flex items-center justify-center gap-1.5 py-1.5 px-2 rounded bg-slate-900 border border-slate-800 text-slate-300 hover:text-red-400 hover:border-red-900/60 transition text-[11px]"
+            >
+              <LogOut size={12} />
+              <span>Sair</span>
+            </button>
+          </div>
         </div>
       </aside>
     </>

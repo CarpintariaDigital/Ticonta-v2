@@ -13,7 +13,7 @@
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
-import * as ed from '@noble/ed25519';
+import * as ed from '../../frontend/node_modules/@noble/ed25519/index.js';
 
 function bytesToHex(bytes) {
   return Array.from(bytes)
